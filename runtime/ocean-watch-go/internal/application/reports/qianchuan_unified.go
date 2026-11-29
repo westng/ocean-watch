@@ -2,12 +2,14 @@ package reports
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	authapplication "github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/application/auth"
 	domainreports "github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/domain/reports"
+	"github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/platform/pagination"
 	portreports "github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/ports/reports"
 )
 
@@ -270,41 +272,46 @@ func (service Service) QianchuanCustom(ctx context.Context, query QianchuanCusto
 			Field: filter.Field, Operator: filter.Operator, Values: append([]string(nil), filter.Values...),
 		}
 	}
-	rows := []domainreports.QianchuanReportRow{}
 	requestIDs := []string{}
 	pageCount := 0
-	totalPages, totalNumber := -1, -1
 	startTime, endTime := reportTimes(query.StartDate, query.EndDate)
-	for page := 1; page <= query.MaxPages; page++ {
-		result, fetchErr := reader.FetchDataPage(ctx, portreports.DataPageRequest{
-			AdvertiserID: query.AdvertiserID, AccessToken: lease.AccessToken,
-			Topic: query.DataTopic, Dimensions: query.Dimensions, Metrics: query.Metrics,
-			Filters: filters, StartTime: startTime, EndTime: endTime,
-			OrderField: query.OrderField, OrderType: qianchuanOrderType(query.OrderType),
-			DataPeriod: query.DataPeriod, Page: page, PageSize: query.PageSize,
-		})
-		if fetchErr != nil {
-			return QianchuanCustomResult{}, fetchErr
-		}
-		if page == 1 {
-			totalPages, totalNumber = result.PageInfo.TotalPages, result.PageInfo.TotalNumber
-		} else if result.PageInfo.TotalPages != totalPages || result.PageInfo.TotalNumber != totalNumber {
-			return QianchuanCustomResult{}, errors.New("Qianchuan report pagination changed during traversal")
-		}
-		rows = append(rows, result.Rows...)
-		pageCount++
-		if result.RequestID != "" {
-			requestIDs = append(requestIDs, result.RequestID)
-		}
-		if page >= totalPages {
-			break
-		}
-		if page == query.MaxPages {
-			return QianchuanCustomResult{}, errors.New("Qianchuan report reached the configured page cap")
-		}
-	}
-	if len(rows) != totalNumber {
-		return QianchuanCustomResult{}, errors.New("Qianchuan report row count contradicts pagination metadata")
+	rows, err := pagination.CollectPages(ctx, pagination.PageOptions[domainreports.QianchuanReportRow]{
+		MaxPages: query.MaxPages,
+		Key: func(row domainreports.QianchuanReportRow) string {
+			values := make([]any, len(query.Dimensions))
+			for i, field := range query.Dimensions {
+				value, exists := row.Dimensions[field]
+				if !exists {
+					return ""
+				}
+				values[i] = value
+			}
+			key, err := json.Marshal(values)
+			if err != nil {
+				return ""
+			}
+			return string(key)
+		},
+		Fetch: func(ctx context.Context, page int) (pagination.Page[domainreports.QianchuanReportRow], error) {
+			result, fetchErr := reader.FetchDataPage(ctx, portreports.DataPageRequest{
+				AdvertiserID: query.AdvertiserID, AccessToken: lease.AccessToken,
+				Topic: query.DataTopic, Dimensions: query.Dimensions, Metrics: query.Metrics,
+				Filters: filters, StartTime: startTime, EndTime: endTime,
+				OrderField: query.OrderField, OrderType: qianchuanOrderType(query.OrderType),
+				DataPeriod: query.DataPeriod, Page: page, PageSize: query.PageSize,
+			})
+			if fetchErr != nil {
+				return pagination.Page[domainreports.QianchuanReportRow]{}, fetchErr
+			}
+			pageCount++
+			if result.RequestID != "" {
+				requestIDs = append(requestIDs, result.RequestID)
+			}
+			return pagination.Page[domainreports.QianchuanReportRow]{Number: result.PageInfo.Page, TotalPages: result.PageInfo.TotalPages, TotalNumber: result.PageInfo.TotalNumber, Rows: result.Rows}, nil
+		},
+	})
+	if err != nil {
+		return QianchuanCustomResult{}, err
 	}
 	displayed := rows
 	if query.Top != 0 && len(displayed) > query.Top {

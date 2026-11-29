@@ -24,6 +24,9 @@ func RunTemplatesInteractive(
 	stdout io.Writer,
 	instances ...*policy.Instance,
 ) int {
+	if len(instances) > 0 {
+		store = applicationtemplates.WithPolicy(store, instances[0])
+	}
 	if action != "create" {
 		return RunTemplates(ctx, action, args, store, resolvedPath, stdout)
 	}
@@ -102,7 +105,11 @@ func RunQianchuanTemplatesInteractive(
 	resolvedPath string,
 	stdin io.Reader,
 	stdout io.Writer,
+	instances ...*policy.Instance,
 ) int {
+	if len(instances) > 0 {
+		store = applicationtemplates.WithPolicy(store, instances[0])
+	}
 	if action != "create" && action != "create-live" {
 		return RunQianchuanTemplates(ctx, action, args, store, resolvedPath, stdout)
 	}

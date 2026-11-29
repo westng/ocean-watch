@@ -571,8 +571,16 @@ func (service MarketingService) Materials(
 	var reportLast domainreports.MarketingReportPage
 	reportRows := []domainreports.MarketingReportRow{}
 	var materialReportParams any
-	if len(materialRows) != 0 {
+	readReport := len(materialRows) != 0 || query.IncludeExtraReportMaterials && len(selected) != 0
+	if readReport {
 		filters := marketingMaterialFilters(materialRows, query.IncludeExtraReportMaterials)
+		if query.IncludeExtraReportMaterials {
+			ids := make([]string, 0, len(selected))
+			for _, promotion := range selected {
+				ids = append(ids, promotion.PromotionID)
+			}
+			filters = []MarketingFilter{{Field: "cdp_promotion_id", Type: 2, Operator: 1, Values: sortedMarketingIDs(ids)}}
+		}
 		customQuery := MarketingCustomQuery{
 			CredentialScope: query.CredentialScope, DataTopic: query.DataTopic,
 			Dimensions: query.Dimensions, Metrics: query.Metrics,
@@ -626,6 +634,10 @@ func (service MarketingService) Materials(
 	}
 
 	joined := joinMarketingMaterialRows(materialRows, reportRows)
+	if query.IncludeExtraReportMaterials {
+		joined = joinMarketingMaterialRows(materialRows, reportRows, selected)
+		joined = append(joined, extraMarketingMaterialRows(materialRows, reportRows, selected)...)
+	}
 	rowsWithReportData := 0
 	for _, row := range joined {
 		if row["has_report_data"] == true {
@@ -684,7 +696,7 @@ func (service MarketingService) Materials(
 	if query.IncludeExtraReportMaterials {
 		result.ReportScope = "promotion_ids_only_with_extra_report_materials"
 	}
-	if len(materialRows) != 0 {
+	if readReport {
 		result.MaterialReportResponseCode = int64(0)
 		result.MaterialReportResponseMessage = nullableMarketingString(reportLast.Message)
 		result.ReportPageInfo = MarketingPageInfo{
@@ -694,6 +706,39 @@ func (service MarketingService) Materials(
 		result.ReportTotalMetrics = cloneStringValues(reportLast.TotalMetrics)
 	}
 	return result, nil
+}
+
+// Historical materials may no longer be in the current promotion inventory.
+// Keep their official dimensions and metrics without inventing an attribution
+// or current material metadata. Existing pairs are handled by the normal join.
+func extraMarketingMaterialRows(materials []map[string]any, reports []domainreports.MarketingReportRow, promotions []domainreports.MarketingPromotion) []map[string]any {
+	type pair struct{ material, promotion string }
+	inventory := map[pair]bool{}
+	knownMaterials := map[string]bool{}
+	for _, row := range materials {
+		inventory[pair{fmt.Sprint(row["material_id"]), fmt.Sprint(row["promotion_id"])}] = true
+		knownMaterials[fmt.Sprint(row["material_id"])] = true
+	}
+	result := []map[string]any{}
+	for _, report := range reports {
+		id := report.Dimensions["material_id"]
+		promotion := report.Dimensions["cdp_promotion_id"]
+		if promotion == "" {
+			promotion = report.Dimensions["promotion_id"]
+		}
+		if promotion == "" && len(promotions) == 1 {
+			promotion = promotions[0].PromotionID
+		}
+		if inventory[pair{id, promotion}] || promotion == "" && knownMaterials[id] {
+			continue
+		}
+		row := flattenMarketingRow(report)
+		row["promotion_id"] = nullableMarketingString(promotion)
+		row["has_report_data"] = true
+		row["inventory_status"] = "not_in_current_inventory"
+		result = append(result, row)
+	}
+	return result
 }
 
 var marketingInactiveSecondReasons = map[string]bool{
@@ -798,6 +843,7 @@ func marketingReportRowKey(row domainreports.MarketingReportRow) string {
 func joinMarketingMaterialRows(
 	materials []map[string]any,
 	reports []domainreports.MarketingReportRow,
+	selected ...[]domainreports.MarketingPromotion,
 ) []map[string]any {
 	type pair struct{ material, promotion string }
 	inventoryCount := make(map[pair]int, len(materials))
@@ -806,6 +852,12 @@ func joinMarketingMaterialRows(
 		key := pair{fmt.Sprint(material["material_id"]), fmt.Sprint(material["promotion_id"])}
 		inventoryCount[key]++
 		promotions[key.promotion] = struct{}{}
+	}
+	if len(selected) > 0 {
+		promotions = map[string]struct{}{}
+		for _, promotion := range selected[0] {
+			promotions[promotion.PromotionID] = struct{}{}
+		}
 	}
 	// The report is filtered by these exact promotion IDs. Only a single-ID
 	// filter identifies the promotion when a historical row omits it.

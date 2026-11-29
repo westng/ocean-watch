@@ -62,6 +62,7 @@ type StructuredCreator struct {
 func createError(code, message string) error { return domain.NewError(code, message, 2, nil) }
 
 func (creator StructuredCreator) Create(ctx context.Context, input CreateRequest, options CreateOptions) (CreateResult, error) {
+	creator.Store = WithPolicy(creator.Store, creator.Policy)
 	result := CreateResult{OK: true, Status: "needs_input", MissingFields: []string{}, Choices: map[string][]string{}}
 	if input.Channel == "" {
 		result.MissingFields = []string{"channel"}

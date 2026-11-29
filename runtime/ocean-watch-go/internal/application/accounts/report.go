@@ -125,7 +125,7 @@ func selectAccounts(
 	includeDisabled bool,
 ) ([]domain.ManagedAccount, error) {
 	if len(channels) == 0 {
-		return book.List(nil, !includeDisabled), nil
+		channels = []domain.Channel{domain.Marketing, domain.Qianchuan}
 	}
 	selectedChannels := map[domain.Channel]struct{}{}
 	for _, channel := range channels {
@@ -149,6 +149,9 @@ func (reporter Reporter) queryAccount(
 	startDate string,
 	endDate string,
 ) domain.AccountReportRow {
+	if account.Channel != domain.Marketing && account.Channel != domain.Qianchuan {
+		return failedRow(account, errors.New("account reports are unsupported for this channel"))
+	}
 	lease, err := reporter.Tokens.Ensure(ctx, authapplication.TokenQuery{
 		Channel: string(account.Channel), AdvertiserID: account.AdvertiserID,
 		AuthAccountID: account.AuthAccountID,

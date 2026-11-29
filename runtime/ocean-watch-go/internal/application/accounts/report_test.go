@@ -120,3 +120,20 @@ func TestAccountReportChannelFiltersDoNotReorderConfiguredAccounts(t *testing.T)
 		t.Fatalf("channel filters reordered accounts: %v", got)
 	}
 }
+
+func TestDefaultReportExcludesUnsupportedStarMapBeforeCredentials(t *testing.T) {
+	book := domain.NewAccountBook()
+	book.Accounts[domain.Marketing] = []domain.ManagedAccount{{Channel: domain.Marketing, AdvertiserID: "1001", Name: "marketing", Enabled: true}}
+	book.Accounts[domain.StarMap] = []domain.ManagedAccount{{Channel: domain.StarMap, AdvertiserID: "3001", Name: "star", Enabled: true}}
+	tokens := &reportTokens{}
+	marketing, qc := &channelReportStub{}, &channelReportStub{}
+	reporter := Reporter{Store: reportStore{book}, Tokens: tokens, Marketing: marketing, Qianchuan: qc}
+	result, err := reporter.Report(context.Background(), Query{StartDate: "2026-11-29", EndDate: "2026-11-29"})
+	if err != nil || !result.OK || len(result.Accounts) != 1 || len(tokens.queries) != 1 || tokens.queries[0].Channel != "marketing" || len(marketing.requests) != 1 || len(qc.requests) != 0 {
+		t.Fatalf("unsupported channel entered report: %+v %v", result, err)
+	}
+	_, err = reporter.Report(context.Background(), Query{Channels: []domain.Channel{domain.StarMap}, StartDate: "2026-11-29", EndDate: "2026-11-29"})
+	if err == nil || len(tokens.queries) != 1 {
+		t.Fatal("explicit unsupported channel reached credentials")
+	}
+}

@@ -39,7 +39,7 @@ func (runner Runner) runOperations(ctx context.Context, action string, args []st
 		WriteDomainError(stdout, domain.NewError("invalid_arguments", "exact operation references and explicit execution parameters are required", 2, nil))
 		return 2
 	}
-	config := filesystem.ManagedConfigStore{Root: filepath.Join(root, "ads-plan-monitor"), Path: filepath.Join(root, "ads-plan-monitor", "config.json")}
+	config := operationConfig(root)
 	service, close, err := bootstrap.NewQianchuanOperations(ctx, bootstrap.QianchuanOptions{Config: config, StateRoot: filepath.Join(root, "ads-plan-monitor", "state"), CredentialStore: credentials, Policy: runner.Policy, RuntimeVersion: runner.RuntimeVersion}, action)
 	if err != nil {
 		return operationCLIError(stdout, err)
@@ -67,6 +67,10 @@ func (runner Runner) runOperations(ctx context.Context, action string, args []st
 		return 1
 	}
 	return 0
+}
+
+func operationConfig(root string) filesystem.ManagedConfigStore {
+	return filesystem.ManagedConfigStore{CodexRoot: root, Root: filepath.Join(root, "ads-plan-monitor"), Path: filepath.Join(root, "ads-plan-monitor", "config.json")}
 }
 
 func (runner Runner) upgradeOperationState(ctx context.Context, args []string, root string, stdout io.Writer) int {

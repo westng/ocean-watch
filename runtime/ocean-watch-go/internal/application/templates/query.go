@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/application/policy"
 	domaintemplates "github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/domain/templates"
 )
 
@@ -22,6 +23,7 @@ type ConfigStore interface {
 }
 
 type Query struct {
+	Policy         *policy.Instance
 	Store          ConfigReader
 	VersionedStore VersionedConfigReader
 }
@@ -36,7 +38,7 @@ func (query Query) List(ctx context.Context, channel string, includeDetails bool
 	if err != nil {
 		return nil, err
 	}
-	result, err := domaintemplates.List(config, channel, includeDetails)
+	result, err := domaintemplates.List(scopedConfig(config, query.Policy), channel, includeDetails)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +50,7 @@ func (query Query) Show(ctx context.Context, channel, selector string) (map[stri
 	if err != nil {
 		return nil, err
 	}
-	result, err := domaintemplates.Show(config, channel, selector)
+	result, err := domaintemplates.Show(scopedConfig(config, query.Policy), channel, selector)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +62,7 @@ func (query Query) ListVersioned(ctx context.Context, channel string, includeDet
 	if err != nil {
 		return VersionedResult{}, err
 	}
-	result, err := domaintemplates.List(config, channel, includeDetails)
+	result, err := domaintemplates.List(scopedConfig(config, query.Policy), channel, includeDetails)
 	if err != nil {
 		return VersionedResult{}, err
 	}
@@ -72,7 +74,7 @@ func (query Query) ShowExactVersioned(ctx context.Context, channel, templateID s
 	if err != nil {
 		return VersionedResult{}, err
 	}
-	result, err := domaintemplates.ShowExact(config, channel, templateID)
+	result, err := domaintemplates.ShowExact(scopedConfig(config, query.Policy), channel, templateID)
 	if err != nil {
 		return VersionedResult{}, err
 	}
@@ -100,5 +102,5 @@ func (query Query) ResolveQianchuanProductBinding(
 	if err != nil {
 		return domaintemplates.QianchuanProductBinding{}, err
 	}
-	return domaintemplates.ResolveQianchuanProductBinding(config, selector)
+	return domaintemplates.ResolveQianchuanProductBinding(scopedConfig(config, query.Policy), selector)
 }

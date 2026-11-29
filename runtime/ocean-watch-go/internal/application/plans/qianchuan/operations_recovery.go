@@ -111,9 +111,9 @@ func (s OperationService) Reconcile(ctx context.Context, ref OperationReference)
 	if err != nil {
 		return OperationView{}, err
 	}
-	if snapshot.RuntimeVersion != s.RuntimeVersion {
-		return OperationView{}, ErrOperationChanged
-	}
+	// load validates the persisted schema, kind and payload contract. Compatible
+	// runtimes may recover dispatched facts even after an upgrade or expiry;
+	// Confirm and Execute still require the original runtime version.
 	current, err := s.Core.Repository.GetOperationState(ctx, ref.OperationID, ref.Version)
 	if err != nil {
 		return OperationView{}, err

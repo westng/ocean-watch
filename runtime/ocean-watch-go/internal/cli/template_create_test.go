@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/application/policy"
 	"github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/domain"
 )
 
@@ -18,6 +19,19 @@ type wizardStoreSpy struct {
 	casRevision string
 	written     map[string]any
 	compareErr  error
+}
+
+func TestQianchuanWizardCannotSaveOutsideInstanceSubjects(t *testing.T) {
+	instance, err := policy.New(policy.Config{Mode: "plan", Toolsets: []string{"core", "qianchuan"}, AllowedSubjects: map[string]map[string][]string{"qianchuan": {"advertiser": {"1001"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &wizardStoreSpy{config: map[string]any{}, revision: "r1"}
+	stdout := new(bytes.Buffer)
+	code := RunQianchuanTemplatesInteractive(context.Background(), "create", nil, store, authorizationReaderStub{}, "/synthetic/config.json", strings.NewReader("0\n2000000000000101\n测试商品全称\n测试商品\n8000000000000101\n用户模板\n\ny\n"), stdout, &instance)
+	if code == 0 || store.casCalls != 0 {
+		t.Fatalf("wizard bypassed subject scope: code=%d writes=%d %s", code, store.casCalls, stdout)
+	}
 }
 
 func (store *wizardStoreSpy) Read(context.Context) (map[string]any, error) {

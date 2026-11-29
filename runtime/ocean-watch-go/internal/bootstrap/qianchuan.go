@@ -153,7 +153,7 @@ func NewQianchuanRuntime(options QianchuanOptions) (QianchuanRuntime, error) {
 	if err != nil {
 		return QianchuanRuntime{}, err
 	}
-	templateQuery := applicationtemplates.Query{Store: options.Config}
+	templateQuery := applicationtemplates.Query{Store: options.Config, Policy: &instance}
 	var reportsReader portreports.QianchuanReader = reportReader
 	var unifiedReader portreports.QianchuanUnifiedReader = reportReader
 	backend := options.OfficialBackend

@@ -545,7 +545,9 @@ func (runtime Runtime) listTemplates(ctx context.Context, request *mcp.CallToolR
 	if failure != nil {
 		return runtime.failureResult(started, requestID, "list_templates", *failure), nil
 	}
-	versioned, err := runtime.Query.ListVersioned(ctx, input.Channel, false)
+	query := runtime.Query
+	query.Policy = runtime.Policy
+	versioned, err := query.ListVersioned(ctx, input.Channel, false)
 	if err != nil {
 		return runtime.failureResult(started, requestID, "list_templates", mapQueryError(err)), nil
 	}
@@ -567,7 +569,7 @@ func (runtime Runtime) listTemplates(ctx context.Context, request *mcp.CallToolR
 	if end > len(items) {
 		end = len(items)
 	}
-	page := append([]templateItem(nil), items[offset:end]...)
+	page := append([]templateItem{}, items[offset:end]...)
 	var nextCursor *string
 	if end < len(items) {
 		encoded, encodeErr := encodeCursor(cursorPayload{
@@ -592,7 +594,9 @@ func (runtime Runtime) getTemplate(ctx context.Context, request *mcp.CallToolReq
 	if failure != nil {
 		return runtime.failureResult(started, requestID, "get_template", *failure), nil
 	}
-	versioned, err := runtime.Query.ShowExactVersioned(ctx, input.Channel, input.TemplateID)
+	query := runtime.Query
+	query.Policy = runtime.Policy
+	versioned, err := query.ShowExactVersioned(ctx, input.Channel, input.TemplateID)
 	if err != nil {
 		return runtime.failureResult(started, requestID, "get_template", mapQueryError(err)), nil
 	}

@@ -21,6 +21,7 @@ import (
 	templates "github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/domain/templates"
 	"github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/ports/approval"
 	port "github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/ports/qianchuan"
+	"github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/ports/state"
 )
 
 // Synthetic trust root exists only in tests. Production cannot select it.
@@ -336,6 +337,67 @@ func TestOperationUnknownSurvivesRestartAndReconcilesWithoutWrite(t *testing.T) 
 	view, err = f.service.Reconcile(context.Background(), ref)
 	if err != nil || view.Status != ops.StatusSucceeded || f.io.calls != 1 {
 		t.Fatalf("recovery: %+v %v", view, err)
+	}
+}
+
+func TestOperationUnknownReconcilesAfterRuntimeUpgradeAndExpiry(t *testing.T) {
+	f := newOperationFixture(t, 1)
+	ref := f.prepare(t)
+	id := f.confirm(t, ref)
+	f.io.lose, f.io.hide = true, true
+	view, err := f.service.Execute(context.Background(), ref, id)
+	if !errors.Is(err, ops.ErrDispatchUnknown) || view.Status != ops.StatusUnknown {
+		t.Fatalf("setup: %+v %v", view, err)
+	}
+	f.Reopen(t)
+	f.service.RuntimeVersion = "1.1.0-alpha.2"
+	f.now = f.now.Add(24 * time.Hour)
+	if _, err := f.service.Confirm(context.Background(), ref); !errors.Is(err, ErrOperationChanged) {
+		t.Fatalf("upgrade reused confirmation: %v", err)
+	}
+	if _, err := f.service.Execute(context.Background(), ref, id); !errors.Is(err, ErrOperationChanged) {
+		t.Fatalf("upgrade dispatched old approval: %v", err)
+	}
+	view, err = f.service.Reconcile(context.Background(), ref)
+	if err != nil || view.Status != ops.StatusSucceeded || f.io.calls != 1 {
+		t.Fatalf("upgraded readback: %+v %v writes=%d", view, err, f.io.calls)
+	}
+}
+
+type changedSnapshotStore struct {
+	state.Snapshots
+	change func(*ops.Snapshot)
+}
+
+func (store changedSnapshotStore) GetSnapshot(ctx context.Context, id string, version int) (ops.Snapshot, error) {
+	snapshot, err := store.Snapshots.GetSnapshot(ctx, id, version)
+	if err == nil {
+		store.change(&snapshot)
+	}
+	return snapshot, err
+}
+
+func TestUpgradedReconciliationStillRejectsUnknownSnapshotContracts(t *testing.T) {
+	for _, change := range []func(*ops.Snapshot){
+		func(s *ops.Snapshot) { s.SchemaVersion++ },
+		func(s *ops.Snapshot) { s.Kind = "future_operation_kind" },
+		func(s *ops.Snapshot) {
+			s.Payload = append(s.Payload[:len(s.Payload)-1:len(s.Payload)-1], []byte(`,"future_field":true}`)...)
+			s.SnapshotDigest, _ = ops.Digest(s.Payload)
+		},
+	} {
+		f := newOperationFixture(t, 1)
+		ref := f.prepare(t)
+		f.service.RuntimeVersion = "1.1.0-alpha.2"
+		f.service.Core.Snapshots = changedSnapshotStore{Snapshots: f.store, change: change}
+		changed, err := f.service.Core.Snapshots.GetSnapshot(context.Background(), ref.OperationID, ref.Version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ref.SnapshotDigest = changed.SnapshotDigest
+		if _, err := f.service.Reconcile(context.Background(), ref); err == nil || f.io.calls != 0 {
+			t.Fatalf("unsupported snapshot accepted: %v", err)
+		}
 	}
 }
 func TestOperationPartialFailureDoesNotResumeUnsentWork(t *testing.T) {

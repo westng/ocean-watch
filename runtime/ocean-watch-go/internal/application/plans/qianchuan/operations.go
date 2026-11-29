@@ -172,6 +172,9 @@ func (s OperationService) load(ctx context.Context, ref OperationReference, mode
 	if err != nil {
 		return snapshot, operationPayload{}, err
 	}
+	if err := snapshot.Validate(); err != nil {
+		return snapshot, operationPayload{}, err
+	}
 	if snapshot.Kind != operationKind || snapshot.Channel != "qianchuan" || snapshot.SnapshotDigest != ref.SnapshotDigest {
 		return snapshot, operationPayload{}, ErrOperationChanged
 	}

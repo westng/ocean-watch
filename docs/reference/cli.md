@@ -94,6 +94,10 @@ skills/ads-plan-monitor/run reports materials --start-date YYYY-MM-DD --end-date
 skills/qc-plan-monitor/run qc-reports products --advertiser-id ADVERTISER_ID --report-mode uni
 ```
 
+`accounts report` 默认仅汇总已接入报表的营销和千川账户；星图负责账号仍可列出，但不能请求星图报表。
+
+营销 `reports materials --include-extra-report-materials` 按已选广告查询历史素材，即使广告当前已无素材也继续查询。返回的历史行保留官方维度和指标，以 `inventory_status=not_in_current_inventory` 标明不在当前素材清单；缺少的当前视频信息不补造。千川自定义报表按完整维度组合验证跨页唯一性，发现重复或分页不一致时失败，不能将局部结果当作完整汇总。
+
 ## 千川作品链接
 
 `qc-materials inspect-work` 和 `plans batch-qianchuan-works` 接受普通链接、Markdown 链接或带口令片段的文本。包装层规范化短链并批量调用 F2；F2 只提供公开身份和商品提示。创建前仍以可见抖音号定向查询官方授权达人，校验数字 UID，再按同一达人和模板商品验证作品。

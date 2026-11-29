@@ -241,7 +241,7 @@ func (runner Runner) Execute(ctx context.Context, args []string) int {
 		configPath := filepath.Clean(filesystem.ResolveConfigPath(explicitConfig, cwd, getenv, userHome))
 		store := filesystem.ConfigStore{Path: configPath}
 		authorizations := filesystem.AuthorizationStore{Root: filepath.Join(filesystem.CodexHome(getenv, userHome), "ads-plan-monitor", "state")}
-		return RunQianchuanTemplatesInteractive(ctx, invocation.Command.Action, invocation.Arguments, store, authorizations, configPath, stdin, stdout)
+		return RunQianchuanTemplatesInteractive(ctx, invocation.Command.Action, invocation.Arguments, store, authorizations, configPath, stdin, stdout, runner.Policy)
 	case "qc-materials", "qc-products", "qc-plans":
 		if invocation.Command.Domain == "qc-plans" &&
 			(isQianchuanMutationAction(invocation.Command.Action) || isQianchuanBindingAction(invocation.Command.Action)) {
