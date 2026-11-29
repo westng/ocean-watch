@@ -74,6 +74,12 @@ jobs:
           go run ./cmd/mcp-probe \
             --binary "${staged}/bin/ocean-watch-launcher" \
             --proxy-root "${staged}"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Verify Sailry platform package and isolated MCP
+        working-directory: .
+        run: python -m unittest scripts.test_package_sailry -v
       - name: Verify built runtime version injection
         if: runner.os == 'Linux'
         working-directory: runtime/ocean-watch-go

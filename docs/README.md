@@ -16,6 +16,7 @@
 12. [千川官方 MCP 查询合同](reference/qianchuan-official-mcp.md)：156 项受控 GET 映射、任务入口、实例策略、精度/分页及可选开发资料；真实宿主和授权支持单独验收。
 13. [Operation 确认与执行合同](reference/operation-approval.md)：千川不可变操作、Broker、一次性审批、派发/读回与重启恢复；状态迁移及实际界面验收边界。
 14. [alpha.1 首发范围](release/alpha1.md)：单宿主与 CLI 的受控预览范围和未关闭门禁。
+15. [Sailry Harness / Sailry Code 接入](guides/sailry-harness.md)：Agent Plugins 平台 ZIP 与隔离协议验证；已在 Sailry Code `0.3.3`、macOS arm64 完成安装并启用，宿主工具调用与业务验收待完成。
 
 仓库级文档包括[贡献指南](../CONTRIBUTING.md)、[安全说明](../SECURITY.md)和[更新日志](../CHANGELOG.md)。阶段性迁移稿不再作为当前事实源；历史设计可从 Git 历史追溯。AI 过程文档只记录计划和验收边界，不替代代码、测试或正式文档。
 

@@ -4,11 +4,12 @@
 
 <h1 align="center">ocean-watch</h1>
 
-<p align="center">Ocean Engine Marketing and Qianchuan campaign operations, plus Star Map account authorization, for Codex, Claude Code, DeepSeek Harness, Doubao Work, and WorkBuddy</p>
+<p align="center">Ocean Engine Marketing and Qianchuan campaign operations, plus Star Map account authorization, for Codex, Claude Code, DeepSeek Harness, Sailry, Doubao Work, and WorkBuddy</p>
 
 <p align="center">
   <a href=".codex-plugin/plugin.json"><img src="https://img.shields.io/badge/Codex-Plugin-111827" alt="Codex Plugin"></a>
   <a href=".claude-plugin/plugin.json"><img src="https://img.shields.io/badge/Claude_Code-Plugin-D97757" alt="Claude Code Plugin"></a>
+  <a href="docs/guides/sailry-harness.md"><img src="https://img.shields.io/badge/Sailry-Plugin-2563EB" alt="Sailry Plugin"></a>
   <a href="hosts/workbuddy/README.md"><img src="https://img.shields.io/badge/WorkBuddy-MCP_%2B_Skills-2563EB" alt="WorkBuddy MCP and Skills"></a>
   <a href="skills/"><img src="https://img.shields.io/badge/Doubao_Work-Skills-1677FF" alt="Doubao Work Skills"></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-Runtime-00ADD8?logo=go&amp;logoColor=white" alt="Go Runtime"></a>
@@ -63,17 +64,35 @@ Qianchuan work preflight resolves batch metadata with F2 first, then processes a
 
 ### Current Feature Support
 
-Status verified on **2026-10-30**. Adapter availability, tool discovery, and real business acceptance are separate scopes of evidence.
+Existing host status was verified on **2026-10-30**; the Sailry adapter was checked on **2026-11-29**. Adapter availability, tool discovery, and real business acceptance are separate scopes of evidence.
 
 | Host / platform | Features and integration | Support status | Limits and acceptance |
 | --- | --- | --- | --- |
 | Codex | Plugin + three Skills + local MCP; Skills can use CLI for additional capabilities | Adapter implemented; full current-V3 host acceptance pending | MCP uses the macOS/Linux launcher; tool or Skill contract changes require a new task |
 | Claude Code | Dedicated Plugin manifest + three Skills + local MCP / CLI | Adapter implemented; full current-V3 host acceptance pending | MCP uses the POSIX launcher; start a new task after updating |
+| Sailry Harness / Sailry Code | Platform ZIP with Agent Plugins manifests, three Skills and local MCP / CLI | Local ZIP installation and enabled plugin verified in Sailry Code `0.3.3` on macOS arm64; isolated MCP probe passed | Skill display, host tool calls and business acceptance pending; [guide](docs/guides/sailry-harness.md) |
 | DeepSeek Harness | Desktop native bundle + three Skills + local MCP / CLI | Adapter implemented; current-V3 desktop acceptance pending | Peers pin bundled runtime `0.2.0-rc.2`; no separate npm/CLI host |
 | Doubao Work | Existing user Skills + MCP path-configuration script | Script available; current-V3 discovery and business acceptance pending | macOS Apple Silicon only; the script does not install Skills |
 | WorkBuddy | Local installer + stdio MCP + three generated Skills | Local installation, all three Skills, native connection after restart, and 26/26 enabled tools verified on `5.9.3`, macOS arm64 | Full WB1 business acceptance pending, without a published connector Marketplace package |
 
 A source-built macOS arm64 Runtime has passed real Qianchuan account-sync and explicitly approved account-rebinding acceptance. This does not establish acceptance for all channels, hosts, or plan writes.
+
+## Recommended Client
+
+<table>
+  <tr>
+    <td width="180" align="center" valign="middle">
+      <a href="https://github.com/sailry/sailry-code">
+        <img src="https://raw.githubusercontent.com/sailry/sailry-code/v0.3.3/assets/branding/sailry-windows.png" width="64" height="64" alt="Sailry logo"><br>
+        <strong>Sailry</strong>
+      </a>
+    </td>
+    <td valign="middle">
+      <a href="https://github.com/sailry/sailry-code"><strong>Sailry Code</strong></a> is an open-source native AI workstation with your choice of models, plugins, Skills, and MCP. It brings together files, Git, terminals, and browser tools, and lets you continue tasks from your phone on your own computer or a remote host. Ocean Watch provides a Sailry package with Marketing, Qianchuan, and Star Map Skills in one client.<br><br>
+      <a href="https://github.com/sailry/sailry-code/releases">Download</a> · <a href="docs/guides/sailry-harness.md">Install Ocean Watch</a> · <a href="https://github.com/sailry/sailry-code">GitHub repository</a>
+    </td>
+  </tr>
+</table>
 
 ## Quick Start
 
@@ -92,6 +111,14 @@ Claude Code with Plugin support:
 claude plugin marketplace add westng/ocean-watch
 claude plugin install ocean-watch@ocean-watch
 ```
+
+Sailry Harness / Sailry Code: generate a package for the current platform from the repository root:
+
+```bash
+python3 scripts/package_sailry.py
+```
+
+Open **Settings → Plugins → Install** in Sailry and enter the absolute path to the matching ZIP under `tmp/sailry/`. Confirm that `ocean-watch` is enabled, then start a new chat. On Apple Silicon with a Rosetta Python interpreter, add `--target darwin_arm64`. See the [Sailry guide](docs/guides/sailry-harness.md) for target selection, updates and acceptance limits.
 
 DeepSeek Harness Desktop `0.2.0-rc.2`: open **Plugins → Add plugin** in the desktop app and enter this repository's absolute path. This installs into the active `desktop` profile; no separate npm/CLI Harness installation is needed.
 
@@ -137,7 +164,7 @@ V3 is a local-first modular monolith: **thin host adapters + shared Skills + a c
 ```mermaid
 flowchart TB
     subgraph Access["User entry points and host integration"]
-        Hosts["Codex / Claude Code<br/>DeepSeek Harness<br/>Doubao Work / WorkBuddy"] --> Adapter["Thin Host Adapter<br/>Manifests / lifecycle / config"]
+        Hosts["Codex / Claude Code<br/>DeepSeek Harness / Sailry<br/>Doubao Work / WorkBuddy"] --> Adapter["Thin Host Adapter<br/>Manifests / lifecycle / config"]
         Adapter --> Skills["Shared channel Skills<br/>ads-plan-monitor<br/>qc-plan-monitor<br/>xt-plan-monitor"]
         Terminal["Standalone CLI / automation"]
     end

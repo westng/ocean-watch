@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TB
     subgraph Access["用户入口与宿主适配"]
-        Hosts["Codex / Claude Code<br/>DeepSeek Harness<br/>豆包工作 / WorkBuddy"] --> Adapter["薄 Host Adapter<br/>清单 / 生命周期 / 配置"]
+        Hosts["Codex / Claude Code<br/>DeepSeek Harness / Sailry<br/>豆包工作 / WorkBuddy"] --> Adapter["薄 Host Adapter<br/>清单 / 生命周期 / 配置"]
         Adapter --> Skills["共享渠道 Skill<br/>ads-plan-monitor<br/>qc-plan-monitor<br/>xt-plan-monitor"]
         Terminal["独立 CLI / 自动化"]
     end
@@ -184,6 +184,8 @@ WorkBuddy 本机安装器直接注册固定清单目录中的 `mcp serve --stdio
 生成的官方 SDK 类型只能出现在 `internal/adapters/oceanengine`。Application 与 Domain 依赖端口和稳定 DTO，不直接依赖生成 SDK 或 CLI。
 
 ## Harness 适配边界
+
+Sailry Harness / Sailry Code 使用 Agent Plugins 1.0.0 的独立分发入口：`scripts/package_sailry.py` 从现有校验清单生成单平台 ZIP，以满足宿主 128 MiB 包限制；根目录 `plugin.json`、`mcp.json` 与三个 Skill 由宿主发现。MCP 直接启动对应 Go 二进制，`${PLUGIN_ROOT}` 由 Sailry 展开，业务核心与共享状态规则不变。该入口不加载下述旧 DeepSeek Cordis 插件，验收边界见 [Sailry 接入](../guides/sailry-harness.md)。
 
 按照 Harness 的组合包规范，`dsh.bundle` 只贡献配置层，真实 profile 的安装、启停和兼容性豁免由宿主管理。入口通过 `inject` 声明 `tools`、`skills`，再以 `ctx.plugin` 挂载宿主提供的 MCP 与 Skill 子插件。连接、watcher、工具和技能注册由 Cordis 的 effect 生命周期管理，父插件卸载会递归释放子插件，不另建一套清理协议。
 

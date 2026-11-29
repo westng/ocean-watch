@@ -2,7 +2,7 @@
 
 ## 1. 安装
 
-选择支持 Plugin 的 Codex / Claude Code、DeepSeek Harness 桌面版、豆包工作或 WorkBuddy。普通营销和千川流程使用内置 Go Runtime，无需安装 Go；千川抖音作品链接流程另需 Python `3.10+` 和 F2 `0.0.1.7`。WorkBuddy 本机安装器另需可用的 Python 3。
+选择支持 Plugin 的 Codex / Claude Code、DeepSeek Harness 桌面版、Sailry、豆包工作或 WorkBuddy。普通营销和千川流程使用内置 Go Runtime，无需安装 Go；千川抖音作品链接流程另需 Python `3.10+` 和 F2 `0.0.1.7`。WorkBuddy 本机安装器另需可用的 Python 3。
 
 Codex：
 
@@ -17,6 +17,8 @@ Claude Code：
 claude plugin marketplace add westng/ocean-watch
 claude plugin install ocean-watch@ocean-watch
 ```
+
+Sailry Harness / Sailry Code：运行 `python3 scripts/package_sailry.py`，然后通过宿主插件管理导入 `tmp/sailry/` 下的对应平台 ZIP。平台选择、更新与验收范围见 [Sailry 接入](sailry-harness.md)。
 
 DeepSeek Harness 桌面版 `0.2.0-rc.2`：在应用的「插件 → 添加插件」中输入本仓库的绝对路径，安装到当前 `desktop` profile。无需安装独立 npm/CLI 宿主。
 

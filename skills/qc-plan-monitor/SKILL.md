@@ -9,7 +9,7 @@ description: Dedicated 巨量千川 skill for setup, local OAuth and Token refre
 
 Classify the user's outcome once, then use the first matching route. Do not search the repository, inspect plugin cache paths, read memory, or run setup probes before a normal business request. Do not call an equivalent CLI route when this table names an MCP tool.
 
-Every `./run` below is documentation shorthand for this skill's launcher. Resolve the absolute directory of the loaded `SKILL.md` and invoke `<skill-directory>/run` (macOS/Linux) or `<skill-directory>\run.cmd` (Windows), quoting the path. This applies to Codex, Claude Code and DeepSeek Harness; the conversation's working directory is not the skill directory. Claude Code may also use `${CLAUDE_PLUGIN_ROOT}/skills/qc-plan-monitor/run`. Do not search unrelated directories. WorkBuddy uses MCP only.
+Every `./run` below is documentation shorthand for this skill's launcher. Resolve the absolute directory of the loaded `SKILL.md` and invoke `<skill-directory>/run` (macOS/Linux) or `<skill-directory>\run.cmd` (Windows), quoting the path. This applies to Codex, Claude Code, DeepSeek Harness and Sailry; the conversation's working directory is not the skill directory. Claude Code may also use `${CLAUDE_PLUGIN_ROOT}/skills/qc-plan-monitor/run`. Do not search unrelated directories. WorkBuddy uses MCP only.
 
 <!-- capability-routes:start -->
 | User outcome | Exact route |

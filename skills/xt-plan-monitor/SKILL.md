@@ -9,7 +9,7 @@ description: Dedicated 巨量星图 skill for local OAuth, authorization recover
 
 This Skill owns `star_map`. `xt-plan-monitor` is the Skill name; never replace the Runtime channel key with that name. Classify the outcome once. Do not search the repository, inspect plugin caches, read memory, or run setup probes before a normal business request. Do not call an equivalent CLI route when this table names an MCP tool.
 
-Every `./run` below is documentation shorthand for this skill's launcher. Resolve the absolute directory of the loaded `SKILL.md` and invoke `<skill-directory>/run` (macOS/Linux) or `<skill-directory>\run.cmd` (Windows), quoting the path. This applies to Codex, Claude Code and DeepSeek Harness; the conversation's working directory is not the skill directory. Claude Code may also use `${CLAUDE_PLUGIN_ROOT}/skills/xt-plan-monitor/run`. Do not search unrelated directories. WorkBuddy uses MCP only.
+Every `./run` below is documentation shorthand for this skill's launcher. Resolve the absolute directory of the loaded `SKILL.md` and invoke `<skill-directory>/run` (macOS/Linux) or `<skill-directory>\run.cmd` (Windows), quoting the path. This applies to Codex, Claude Code, DeepSeek Harness and Sailry; the conversation's working directory is not the skill directory. Claude Code may also use `${CLAUDE_PLUGIN_ROOT}/skills/xt-plan-monitor/run`. Do not search unrelated directories. WorkBuddy uses MCP only.
 
 <!-- capability-routes:start -->
 | User outcome | Exact route |

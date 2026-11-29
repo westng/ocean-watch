@@ -4,11 +4,12 @@
 
 <h1 align="center">ocean-watch</h1>
 
-<p align="center">面向 Codex、Claude Code、DeepSeek Harness、豆包工作与 WorkBuddy 的营销与千川投放工具，以及星图账号授权管理</p>
+<p align="center">面向 Codex、Claude Code、DeepSeek Harness、Sailry、豆包工作与 WorkBuddy 的营销与千川投放工具，以及星图账号授权管理</p>
 
 <p align="center">
   <a href=".codex-plugin/plugin.json"><img src="https://img.shields.io/badge/Codex-Plugin-111827" alt="Codex Plugin"></a>
   <a href=".claude-plugin/plugin.json"><img src="https://img.shields.io/badge/Claude_Code-Plugin-D97757" alt="Claude Code Plugin"></a>
+  <a href="docs/guides/sailry-harness.md"><img src="https://img.shields.io/badge/Sailry-Plugin-2563EB" alt="Sailry Plugin"></a>
   <a href="hosts/workbuddy/README.md"><img src="https://img.shields.io/badge/WorkBuddy-MCP_%2B_Skills-2563EB" alt="WorkBuddy MCP and Skills"></a>
   <a href="skills/"><img src="https://img.shields.io/badge/Doubao_Work-Skills-1677FF" alt="Doubao Work Skills"></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-Runtime-00ADD8?logo=go&amp;logoColor=white" alt="Go Runtime"></a>
@@ -63,17 +64,35 @@ Ocean Watch 通过巨量引擎官方 API 提供授权、账户、素材、模板
 
 ### 当前功能支持
 
-以下状态核实于 **2026-10-30**。提供适配资源、发现工具和完成真实业务验收是不同范围，不能相互替代。
+原有宿主状态核实于 **2026-10-30**，Sailry 适配核实于 **2026-11-29**。提供适配资源、发现工具和完成真实业务验收是不同范围，不能相互替代。
 
 | 宿主 / 平台 | 功能与接入方式 | 支持状态 | 限制与验收 |
 | --- | --- | --- | --- |
 | Codex | Plugin + 三个 Skill + 本地 MCP；Skill 可使用 CLI 补充能力 | 适配已实现；当前 V3 完整宿主验收待完成 | MCP 使用 macOS/Linux 启动器；工具或 Skill 合同变化后需新建任务 |
 | Claude Code | 独立 Plugin 清单 + 三个 Skill + 本地 MCP / CLI | 适配已实现；当前 V3 完整宿主验收待完成 | MCP 使用 POSIX 启动器；更新插件后需新建任务 |
+| Sailry Harness / Sailry Code | Agent Plugins 平台 ZIP + 三个 Skill + 本地 MCP / CLI | 已在 Sailry Code `0.3.3`、macOS arm64 完成本地 ZIP 安装并确认插件已启用；隔离协议探测通过 | Skill 展示、宿主工具调用与业务验收待完成；见 [接入指南](docs/guides/sailry-harness.md) |
 | DeepSeek Harness | 桌面版原生组合包 + 三个 Skill + 本地 MCP / CLI | 适配已实现；当前 V3 桌面验收待完成 | peer 声明限定内置运行时 `0.2.0-rc.2`；不使用独立 npm/CLI 宿主 |
 | 豆包工作 | 已有用户 Skill + MCP 路径配置脚本 | 已提供脚本；当前 V3 实际发现与业务验收待完成 | 脚本仅面向 macOS Apple Silicon，不负责安装 Skill |
 | WorkBuddy | 本机安装器 + stdio MCP + 三个生成的 Skill | 已在 `5.9.3`、macOS arm64 验证本机安装、三项 Skill 展示、重启后原生连接与 26/26 工具启用 | 完整业务验收（WB1）待完成，未发布连接器 Marketplace 包 |
 
 源码构建的 macOS arm64 Runtime 已完成真实千川授权的账户同步与显式改绑验收；这不代表所有渠道、宿主和计划写入已经验收。
+
+## 客户端推荐
+
+<table>
+  <tr>
+    <td width="180" align="center" valign="middle">
+      <a href="https://github.com/sailry/sailry-code">
+        <img src="https://raw.githubusercontent.com/sailry/sailry-code/v0.3.3/assets/branding/sailry-windows.png" width="64" height="64" alt="Sailry 标识"><br>
+        <strong>Sailry</strong>
+      </a>
+    </td>
+    <td valign="middle">
+      <a href="https://github.com/sailry/sailry-code"><strong>Sailry Code</strong></a> 是开源的原生 AI 工作台，支持自选模型，并通过插件、Skills 和 MCP 扩展能力，集成文件、Git、终端与浏览器工具，也可从手机连接自己的电脑或远程主机继续任务。Ocean Watch 已提供 Sailry 接入包，可在同一客户端使用营销、千川和星图三个渠道 Skill。<br><br>
+      <a href="https://github.com/sailry/sailry-code/releases">下载客户端</a> · <a href="docs/guides/sailry-harness.md">安装 Ocean Watch</a> · <a href="https://github.com/sailry/sailry-code">GitHub 仓库</a>
+    </td>
+  </tr>
+</table>
 
 ## 快速开始
 
@@ -92,6 +111,14 @@ codex plugin add ocean-watch@ocean-watch
 claude plugin marketplace add westng/ocean-watch
 claude plugin install ocean-watch@ocean-watch
 ```
+
+Sailry Harness / Sailry Code：在仓库根目录生成当前平台的插件包：
+
+```bash
+python3 scripts/package_sailry.py
+```
+
+在 Sailry「设置 → 插件 → 安装」中填入 `tmp/sailry/` 下对应 ZIP 的绝对路径，安装后确认 `ocean-watch` 已启用，再新建会话。Apple Silicon 使用 Rosetta Python 时加上 `--target darwin_arm64`。平台选择、更新与验收范围见 [Sailry 接入](docs/guides/sailry-harness.md)。
 
 DeepSeek Harness 桌面版 `0.2.0-rc.2`：在应用的「插件 → 添加插件」中输入本仓库的绝对路径，安装到当前 `desktop` profile。无需安装独立 npm/CLI 宿主。
 
@@ -137,7 +164,7 @@ V3 采用本地优先的模块化单体：**薄宿主适配 + 共享 Skill + 统
 ```mermaid
 flowchart TB
     subgraph Access["用户入口与宿主适配"]
-        Hosts["Codex / Claude Code<br/>DeepSeek Harness<br/>豆包工作 / WorkBuddy"] --> Adapter["薄 Host Adapter<br/>清单 / 生命周期 / 配置"]
+        Hosts["Codex / Claude Code<br/>DeepSeek Harness / Sailry<br/>豆包工作 / WorkBuddy"] --> Adapter["薄 Host Adapter<br/>清单 / 生命周期 / 配置"]
         Adapter --> Skills["共享渠道 Skill<br/>ads-plan-monitor<br/>qc-plan-monitor<br/>xt-plan-monitor"]
         Terminal["独立 CLI / 自动化"]
     end
