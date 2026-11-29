@@ -1,6 +1,6 @@
 # Qianchuan Workflow Reference
 
-Current alpha contract: task MCP routes in `SKILL.md` take precedence over diagnostic CLI examples here. Legacy online writes are unavailable. Only Qianchuan work creation/append uses the protected Operation flow; local template/account changes keep their explicit local-write contracts. Agent template creation uses [template-create.md](template-create.md); terminal wizards are for direct human CLI use.
+Stable 3.0.0 contract: task MCP routes in `SKILL.md` take precedence over diagnostic CLI examples here. Supported CLI writes use dry-run first and require explicit user confirmation before `--submit`. Qianchuan work creation/append should use the protected Operation flow; local template/account changes keep their explicit local-write contracts. Agent template creation uses [template-create.md](template-create.md); terminal wizards are for direct human CLI use.
 > 按需详细合同。`../SKILL.md` 的快速路由矩阵具有入口优先级；仅在已确定为复杂 CLI 分支后读取本文件。
 
 # QC Plan Monitor
@@ -299,7 +299,7 @@ Retry transient `40100` rate limits, `51010` service timeouts, retryable transpo
 - Multiple compatible unbound plans return `plan_selection_required`; an existing binding that drifted returns `binding_drift`; another group's claim or competing template groups return `plan_group_conflict`. These groups are not submit-eligible. Old v2 snapshots retain `legacy_binding_required` for unbound historical candidates.
 - More than 100 works: create once, then append remaining chunks through the dedicated add-material endpoint.
 
-Use read-only preflight here. For execution, follow `operations.md`; legacy `--submit` is rejected by the current alpha. F2 and routing finish before account queries; account scopes and creator verification then run concurrently with shared bounded reads. Submit takes the advertiser-scoped lock and writes remain serial. Return one final summary with all child results. Do not emit per-link progress or create a file unless `--out` is explicit.
+Use read-only preflight here. Prefer the protected Operation flow in `operations.md` for execution. The stable-runtime legacy `--submit --preflight-id` contract remains available when explicitly requested and separately confirmed after preview; never substitute it silently for a missing Operation confirmation flow. F2 and routing finish before account queries; account scopes and creator verification then run concurrently with shared bounded reads. Submit takes the advertiser-scoped lock and writes remain serial. Return one final summary with all child results. Do not emit per-link progress or create a file unless `--out` is explicit.
 
 When a dry-run has result groups, it stores a minimal short-lived snapshot in the managed operation journal and returns `preflight_id` plus `expires_at`. A snapshot may contain blocked or failed groups; only `SubmitEligible` groups can execute, and an ID alone does not prove readiness. The snapshot expires after 30 minutes or at the end of the current `Asia/Shanghai` business day, whichever comes first. It contains the template/input digests, selection policy, verified creator/work/product facts and expected action/target/diff; it must not contain Tokens, Cookies, source URLs, raw F2 responses, or raw official responses. New v3 snapshots explicitly record the policy; old v2 stays `bound_only`, v1 is read-only, and old executors reject v3.
 
@@ -332,7 +332,7 @@ ocean-watch plans remove-qianchuan-work \
 
 Resolve and deduplicate the work links, then list all plan video materials with `material_status=ALL`. Match each `aweme_item_id` to the nested `material_info.video_material.material_id`; never send an `aweme_item_id` to the delete endpoint. A work must resolve to exactly one unique material ID and every matching row must use `material_select_type=CUSTOM`. Skip smart-selected materials because the official delete endpoint supports custom materials only.
 
-Default to dry-run. Hold the same advertiser-scoped lock used by create and append operations during dry-run detail/material reconciliation and submitted deletion. Material deletion is unavailable in the current alpha; do not submit this preview. Already-deleted materials are idempotent. Warn that the official API may remove the same material across related creators or products in multi-binding scenarios. Do not modify plan settings or create an output file unless `--out` is explicit.
+Default to dry-run. Hold the same advertiser-scoped lock used by create and append operations during dry-run detail/material reconciliation and submitted deletion. Submit material deletion only after the user explicitly confirms the exact preview. Already-deleted materials are idempotent. Warn that the official API may remove the same material across related creators or products in multi-binding scenarios. Do not modify plan settings or create an output file unless `--out` is explicit.
 
 ## All-Domain Plan Creation
 
@@ -350,7 +350,7 @@ ocean-watch plans create-qianchuan \
   --name PLAN_NAME
 ```
 
-Use `--payload-file`, `--payload-json`, or `--payload-file -` for raw official payloads when needed. Use dry-run only. These legacy online write routes are unavailable in the current alpha.
+Use `--payload-file`, `--payload-json`, or `--payload-file -` for raw official payloads when needed. Default to dry-run and require the user's explicit confirmation of the exact payload before submitting these legacy online write routes.
 
 Supported goals:
 
@@ -377,7 +377,7 @@ Use `qc-reports custom` for all-domain and overall data-topic reports through `/
 
 Use `qc-reports materials` only for the legacy `/v1.0/qianchuan/report/material/get/` report. Paginate every declared page; `--top` limits display only, while summaries use all fetched rows. Use official material filters and do not substitute plan-list stats. A custom field set that omits GMV or order metrics must return those summaries as `null`, not zero. Do not use this legacy command for ordinary 全域素材维度 or video-material post reports.
 
-Plan setting commands are fixed: `qc-plans update-status`, `update-budget`, and `update-roi`. Run them without `--submit` first and show the exact IDs, endpoint, and payload. These settings and deletion routes are preview-only in the current alpha. Do not submit them or substitute an unrelated Operation kind. Treat any failed result row as command failure.
+Plan setting commands are fixed: `qc-plans update-status`, `update-budget`, and `update-roi`. Run them without `--submit` first and show the exact IDs, endpoint, and payload; submit only after the user explicitly confirms that preview. Do not substitute an unrelated Operation kind. Treat any failed result row as command failure.
 
 Use `runs list/show` only for Plugin-managed journals under the local state root. Never accept arbitrary paths or infer online state from a journal.
 

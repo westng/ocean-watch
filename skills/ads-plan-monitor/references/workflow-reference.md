@@ -1,6 +1,6 @@
 # Marketing Workflow Reference
 
-Current alpha contract: task MCP routes in `SKILL.md` take precedence over diagnostic CLI examples here. Legacy online writes are unavailable. Only Qianchuan work creation/append uses the protected Operation flow; local template/account changes keep their explicit local-write contracts. Agent template creation uses [template-create.md](template-create.md); terminal wizards are for direct human CLI use.
+Stable 3.0.0 contract: task MCP routes in `SKILL.md` take precedence over diagnostic CLI examples here. Supported Marketing CLI writes use dry-run first and require explicit user confirmation before `--submit`. Qianchuan work creation/append uses the protected Operation flow; local template/account changes keep their explicit local-write contracts. Agent template creation uses [template-create.md](template-create.md); terminal wizards are for direct human CLI use.
 > 按需详细合同。`../SKILL.md` 的快速路由矩阵具有入口优先级；仅在已确定为复杂 CLI 分支后读取本文件。
 
 # Ads Plan Monitor
@@ -320,7 +320,7 @@ Strategy is read-only by default:
 4. Recommend concrete stop, observe, test, or scale actions with reasons.
 5. Do not change delivery state, budgets, bids, templates, or plans unless the user explicitly requests the write after seeing the evidence.
 
-When a write is explicitly requested, use `plans update-project-status`, `update-promotion-status`, `update-budget`, `update-bid`, or `update-roi`. Run without `--submit` and show IDs, endpoint and payload; explain that current alpha cannot submit these changes. Never construct a naked ad-hoc payload outside these commands.
+When a write is explicitly requested, use `plans update-project-status`, `update-promotion-status`, `update-budget`, `update-bid`, or `update-roi`. Run without `--submit` and show IDs, endpoint and payload; submit only after the user confirms that preview. Never construct a naked ad-hoc payload outside these commands.
 
 ## Output And Safety
 
@@ -329,4 +329,4 @@ When a write is explicitly requested, use `plans update-project-status`, `update
 - Do not print credentials, authorization codes, or sensitive request headers.
 - Report partial batch failures per account/job; do not hide successful rows.
 - Prefer concise structured summaries; show full payloads only when requested.
-- Plan settings are preview-only in the current alpha. Local template deletion defaults to dry-run and requires its documented `--submit` confirmation.
+- Plan settings default to dry-run and require explicit confirmation before `--submit`. Local template deletion also defaults to dry-run and requires its documented `--submit` confirmation.

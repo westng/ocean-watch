@@ -56,7 +56,7 @@ On `ACCOUNT_SYNC_REQUIRED`, obtain the exact pending authorization ID from the a
 - In plugin-development conversations, business examples are requirements or fixtures. Do not read or modify real config, credentials, journals, or official APIs unless the user explicitly switches to real business execution.
 - Use the Plugin-provided MCP tools for the common reads above. Use `./run` on Unix or `run.cmd` on Windows only for the explicitly routed remaining operation.
 - All business Runtime, MCP, OAuth state, Token, cache, and config stay on the user's machine. Never ask the user to paste a Secret, Token, refresh token, auth code, or Cookie into chat; never print one.
-- Current alpha supports Marketing plan previews only. Marketing creation, deletion and budget/bid/ROI/status submission have not migrated to trusted operations and are unavailable even with user permission. Do not add `--submit`, elevate policy or retry a legacy write. Local template/account management retains its own documented boundary.
+- Stable Runtime retains the documented Marketing CLI write commands, governed by startup policy and command-level checks. Keep them read-only by default: run the exact command without `--submit`, show target IDs, endpoint and payload, and submit only after the user explicitly confirms that preview. Do not elevate policy or retry a failed write. Local template/account management retains its own documented boundary.
 - Strategies are evidence-based and read-only unless the user explicitly requests an exact write.
 
 ## On-Demand Detail

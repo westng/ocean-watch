@@ -1,6 +1,6 @@
 # Operation 确认基础合同
 
-本文维护统一操作确认的源码合同。Core、本地 Broker 和 SQLite 审批消费已接入新的千川操作入口；旧投放入口尚未全部迁移。预发布运行时阻断旧在线写入。隔离测试不替代真实交互和业务验收，不能据此声称 M1/M2 外部验收完成。
+本文维护统一操作确认的源码合同。Core、本地 Broker 和 SQLite 审批消费已接入新的千川操作入口；旧投放入口尚未全部迁移。稳定 Runtime 保留旧在线写入合同，需按相应的策略和命令校验执行。隔离测试不替代真实交互和业务验收，不能据此声称 M1/M2 外部验收完成。
 
 ## 千川操作入口
 
@@ -72,4 +72,4 @@ Provider 只保留当前请求的一份短期证据，受保护的 `EvidenceSour
 
 在 `runtime/ocean-watch-go/` 运行 `go test -tags=isolatedhost -count=1 -run '^TestIsolatedOperationHost$' -v ./internal/application/plans/qianchuan` 可复现隔离宿主验收。测试用内存 MCP 客户端连接实际工具处理程序，在临时目录使用 SQLite 和模拟广告主、作品、业务读写与审批 Provider。三种场景分别检查拒绝后派发次数为零，批准后仅派发一次，以及模拟写入已发生但响应丢失后，在新 MCP 会话重开数据库、读取 `unknown`、只读对账恢复 `applied`。再次执行原审批必须失败，总派发次数仍为一。
 
-现有宿主没有因此被认证为可信原生审批 Provider。本地隔离测试验证协议、Verifier、SQLite 一次性消费、版本漂移及未知派发事实；它们不能证明真实用户界面或五平台准入通过。只有新的操作入口使用本 Broker；稳定版旧 `--submit` 路径保持既有合同，预发布则拒绝这些旧在线写入。
+现有宿主没有因此被认证为可信原生审批 Provider。本地隔离测试验证协议、Verifier、SQLite 一次性消费、版本漂移及未知派发事实；它们不能证明真实用户界面或五平台准入通过。只有新的操作入口使用本 Broker；稳定版旧 `--submit` 路径保持既有合同且不通过本 Broker。

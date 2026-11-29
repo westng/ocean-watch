@@ -39,9 +39,9 @@
 
 Ocean Watch uses official Ocean Engine APIs for authorization, accounts, materials, templates, plans, reports, and delivery analysis. Three channel Skills cover Marketing, Qianchuan, and Star Map, while local MCP and CLI entry points share one Go business core, local state, and credentials. Plan mutations default to preflight.
 
-This page describes the current source, including [unreleased changes](CHANGELOG.md#未发布). Published versions are listed in [Releases](https://github.com/westng/ocean-watch/releases). Parts of V3 are implemented; the complete architecture and host business acceptance remain in progress.
+This page describes the current source, including [unreleased changes](CHANGELOG.md#未发布). Published versions are listed in [Releases](https://github.com/westng/ocean-watch/releases). V3.0.0 is the first stable release; the complete architecture and some host business acceptance remain in progress.
 
-The current mainline targets **3.0.0-alpha.2, an experimental prerelease**: `main` is the default branch, and the former mainline is retained as `2.0`. Actual host, human Broker, and business-flow acceptance remain open, and budget units still require verification. See the [alpha.2 release notes](CHANGELOG.md#300-alpha2---2026-11-26) for changes, state migration, and limitations; the experimental scope remains defined by the [alpha.1 contract](docs/release/alpha1.md).
+The current stable version is **3.0.0**: `main` is the default branch, and the former mainline is retained as `2.0`. V3 business acceptance for individual hosts, human Broker interactions, and SQLite execution on all supported platforms still require environment-specific verification. Budget units also require official business evidence. See the [3.0.0 release notes](CHANGELOG.md#300---2026-11-29) for changes and known limitations.
 
 ## What It Does
 
@@ -55,7 +55,7 @@ Marketing, Qianchuan, and Star Map manage separate applications, authorizations,
 
 `xt-plan-monitor` is the public Star Map Skill name; `star_map` remains its internal Runtime channel key. All three Skills use the same capability contract and shared Go core. Star Map accounts use the `star_account` subject type.
 
-The current catalog contains **87 CLI capabilities and 40 default MCP tools**, with overlap; optional developer documentation brings the tool count to 43. New Qianchuan operation tools prepare immutable payloads, request protected Broker confirmation, execute, inspect, and reconcile durable SQLite outcomes. Prerelease runtimes reject legacy online writes. Actual desktop interaction and first-host acceptance remain pending. **WorkBuddy uses MCP only, without shell fallback.** New tool and Skill contracts require reloading; see the [operation contract](docs/reference/operation-approval.md) and [alpha.1 scope](docs/release/alpha1.md).
+The current catalog contains **87 CLI capabilities and 40 default MCP tools**, with overlap; optional developer documentation brings the tool count to 43. Qianchuan operation tools prepare immutable payloads, request Broker confirmation, execute, inspect, and reconcile SQLite outcomes. Stable runtimes also retain existing online-write CLI contracts, governed by the configured `plan`/`execute` policy and each command's requirements. Actual desktop interaction and host business acceptance need separate verification. **WorkBuddy uses MCP only, without shell fallback.** New tool and Skill contracts require reloading; see the [operation contract](docs/reference/operation-approval.md).
 
 Qianchuan now maps 156 official GET queries through a scoped catalog and offers account health, plan diagnosis, material checks, delivery suggestions, and custom reports. Three entries retain explicit pagination limits. Existing reports and work preflight continue using the SDK; optional developer documentation stays separate from business OAuth. See the [official query contract](docs/reference/qianchuan-official-mcp.md).
 
@@ -128,7 +128,7 @@ First-use authorization now opens a protected local App configuration page when 
 - **Process Qianchuan works:** “Preflight these Douyin works with this template. Show proposed creates, appends, skips, and failures.”
 - **Analyze performance:** “Review the last seven days of material performance, identify high-spend low-conversion materials, and recommend actions.”
 
-These are examples; available operations depend on the tools loaded by the host. In the current alpha, online writes support only Qianchuan create/append through trusted Operations; Marketing and unmigrated settings remain preview-only.
+These are examples; available operations depend on the tools loaded by the host. Qianchuan create/append can use trusted Operations; other stable-runtime writes follow their existing command contracts and startup policy. Verify the channel, host, and authorization scope before deployment.
 
 ## V3 Runtime Architecture
 

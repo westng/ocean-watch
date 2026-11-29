@@ -39,9 +39,9 @@
 
 Ocean Watch 通过巨量引擎官方 API 提供授权、账户、素材、模板、计划、报表和投放分析。AI 助手使用营销、千川、星图三个渠道 Skill 理解业务目标，本地 MCP 与 CLI 共用一套 Go 业务核心、状态和凭据，计划写入默认只预检。
 
-本页描述当前源码，包括[未发布改动](CHANGELOG.md#未发布)；已发布版本见 [Releases](https://github.com/westng/ocean-watch/releases)。V3 的部分能力已落地，完整架构目标和各宿主业务验收仍在推进。
+本页描述当前源码，包括[未发布改动](CHANGELOG.md#未发布)；已发布版本见 [Releases](https://github.com/westng/ocean-watch/releases)。V3.0.0 是首个正式版本；完整架构目标和部分宿主业务验收仍在推进。
 
-当前主线版本为 **3.0.0-alpha.2 实验性预发布**：默认分支为 `main`，原主线保留在 `2.0`。真实宿主、人工 Broker 与业务闭环验收仍开放，预算金额单位待核实；本次变更、状态迁移和限制见 [alpha.2 发布说明](CHANGELOG.md#300-alpha2---2026-11-26)，实验性范围沿用 [alpha.1 合同](docs/release/alpha1.md)。
+当前正式版本为 **3.0.0**：默认分支为 `main`，原主线保留在 `2.0`。各宿主 V3 真实业务验收、人工 Broker 交互及五平台 SQLite 运行验证仍需按目标环境核实，预算金额单位待官方业务证据确认；本版变更和限制见 [3.0.0 发布说明](CHANGELOG.md#300---2026-11-29)。
 
 ## 能做什么
 
@@ -55,7 +55,7 @@ Ocean Watch 通过巨量引擎官方 API 提供授权、账户、素材、模板
 
 `xt-plan-monitor` 是星图 Skill 的对外名称，`star_map` 是其运行时渠道键。三个 Skill 都按统一能力合同调用共享 Go Core，星图账号使用 `star_account` 类型。
 
-当前能力目录包含 **87 条 CLI 能力和默认 40 个 MCP 工具**，两者有重叠；启用可选开发资料后为 43 个。新增千川操作准备、查询、Broker 确认、执行和只读对账入口，CLI 与 MCP 共用不可变操作及 SQLite 派发事实。预发布阻断未迁移的旧在线写入；真实桌面确认及首发宿主验收仍待完成。**WorkBuddy 只使用 MCP，不通过 Shell 补执行 CLI。** 新增工具与 Skill 合同需要重新加载，详见[操作合同](docs/reference/operation-approval.md)与 [alpha.1 范围](docs/release/alpha1.md)。
+当前能力目录包含 **87 条 CLI 能力和默认 40 个 MCP 工具**，两者有重叠；启用可选开发资料后为 43 个。千川操作入口提供准备、独立 Broker 确认、执行和只读对账，并以 SQLite 保存派发事实；稳定 Runtime 同时保留既有在线写入 CLI 合同，按 `plan`/`execute` 策略及命令要求使用。Broker 真实桌面交互和各宿主业务验收仍需单独核实。**WorkBuddy 只使用 MCP，不通过 Shell 补执行 CLI。** 新增工具与 Skill 合同需要重新加载，详见[操作合同](docs/reference/operation-approval.md)与 [历史 alpha.1 范围](docs/release/alpha1.md)。
 
 千川官方 GET 目录新增 156 项受控查询映射，以及账户健康、计划诊断、素材检查、投放建议和自定义报表等对话入口；3 项保留明确分页限制。已有报表和作品预检继续复用 SDK，开发资料默认关闭且独立于业务 OAuth。见[官方查询合同](docs/reference/qianchuan-official-mcp.md)。
 
@@ -128,7 +128,7 @@ bash scripts/install-doubao.sh
 - **处理千川作品**：“按这个模板预检这些抖音作品，列出会新建、追加、跳过和失败的项目。”
 - **分析投放效果**：“看最近 7 天的素材表现，找出高消耗低转化素材并给出优化建议。”
 
-这些问法是示意，具体范围以宿主已加载的工具为准。当前 alpha 的在线计划写入仅支持千川可信 Operation 新建/追加；营销及未迁移的计划调整仅可预览。
+这些问法是示意，具体范围以宿主已加载的工具为准。千川新建/追加可使用可信 Operation 流程；其他稳定 Runtime 写入仍按各命令现有合同与启动策略执行，部署前请核对对应渠道、宿主和授权范围。
 
 ## V3 运行架构
 
@@ -182,7 +182,7 @@ flowchart TB
 
 | 项目部分 | 当前运行方式 | 完整 V3 目标 |
 | --- | --- | --- |
-| 操作与审批 | 新的千川操作入口已接入 Broker、SQLite 审批消费及派发/读回；稳定版旧用例仍有 dry-run / `--submit`，预发布阻断旧在线写入。 | 投放写入接入统一操作状态机与 `read / plan / execute` 模式；经验证的宿主审批优先，本地 Broker 按需兜底。配置、授权和迁移保留独立管理边界。 |
+| 操作与审批 | 新的千川操作入口已接入 Broker、SQLite 审批消费及派发/读回；稳定版保留既有 CLI `--submit` 合同。 | 投放写入接入统一操作状态机与 `read / plan / execute` 模式；经验证的宿主审批优先，本地 Broker 按需兜底。配置、授权和迁移保留独立管理边界。 |
 | 持久化 | 千川预检 Journal 默认写入 SQLite；授权索引、模板、计划绑定等仍有文件存储。 | 事务性业务状态统一持久化，完成凭据引用轮换、备份、迁移与未结操作恢复；秘密仍只在系统凭据库。 |
 | Runtime 与升级 | Codex 兼容代理仍可切换合同兼容的 Runtime；Claude 更新后新建任务，WorkBuddy 使用安装器固定目录。 | 每个进程绑定不可变 Runtime，显式更新；操作格式、能力合同和数据库 Schema 分别校验兼容性，再恢复或迁移。 |
 

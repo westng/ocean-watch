@@ -1,8 +1,8 @@
 # CLI 参考
 
-## 不可变操作与预发布
+## 不可变操作与在线写入
 
-`operations prepare/get/confirm/execute/reconcile` 提供千川准备、状态查询、独立 Broker 确认、精确执行和只读对账，参数与恢复规则见 [Operation 合同](operation-approval.md)。`operations upgrade-state` 默认只预览状态，`--submit` 才执行受保护备份与显式迁移。预发布版本阻断旧在线写入，新执行必须使用精确操作 ID、版本、快照摘要及审批引用。
+`operations prepare/get/confirm/execute/reconcile` 提供千川准备、状态查询、独立 Broker 确认、精确执行和只读对账，参数与恢复规则见 [Operation 合同](operation-approval.md)。`operations upgrade-state` 默认只预览状态，`--submit` 才执行受保护备份与显式迁移。千川可信执行必须提供精确操作 ID、版本、快照摘要及审批引用；稳定 Runtime 也保留其他已有 CLI 在线写入合同，由 `execute` 启动策略和各命令的检查共同约束。
 
 ## 入口
 
@@ -61,7 +61,7 @@ Skill 必须原样展示 `rendered_markdown`，保留列顺序、日期范围、
 
 - 名单、模板查询、素材查询、报表和计划详情为只读。
 - 模板创建/删除、计划创建/追加/删除和预算/ROI/状态调整默认 dry-run。
-- 当前 alpha 的在线写入仅支持可信千川 Operation 执行；旧计划创建、删除和设置变更的 `--submit` 被拒绝。
+- 千川新建/追加可使用可信 Operation；稳定 Runtime 保留其他渠道既有的在线计划写入 CLI 合同，仍受启动策略、授权范围和命令级校验约束。
 - `qc-plans bind` 只写本地绑定、不调用官方写接口，但会改变后续在线计划选择，因此同样要求显式 `--submit` 和精确 `--group-id` / `--ad-id`；`qc-plans binding-audit` 为只读。
 - 先展示广告主、对象 ID、端点、载荷摘要和阻断项，再接受提交确认。
 - 写入结果不确定时先回读官方状态对账，不跨端点盲目重试。
