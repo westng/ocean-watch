@@ -4,24 +4,50 @@ package jsonvalidation
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"github.com/google/jsonschema-go/jsonschema"
 	"math"
 	"math/big"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
+
+	"github.com/google/jsonschema-go/jsonschema"
 )
 
 var ErrSchema = errors.New("JSON schema validation failed")
 
+const (
+	maxCacheableSchemaBytes = 256 << 10
+	maxSchemaCacheBytes     = 4 << 20
+	maxSchemaCacheEntries   = 128
+)
+
+type compiledSchema struct {
+	bytes    []byte
+	resolved *jsonschema.Resolved
+}
+
+var resolvedSchemas = struct {
+	sync.RWMutex
+	entries map[[sha256.Size]byte]compiledSchema
+	order   [maxSchemaCacheEntries][sha256.Size]byte
+	start   int
+	count   int
+	bytes   int
+}{entries: make(map[[sha256.Size]byte]compiledSchema)}
+
 func Validate(raw json.RawMessage, value any) error {
 	var schema jsonschema.Schema
+	if json.Unmarshal(raw, &schema) != nil || schema.Type != "object" {
+		return ErrSchema
+	}
 	var exact map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
-	if json.Unmarshal(raw, &schema) != nil || decoder.Decode(&exact) != nil || schema.Type != "object" {
+	if decoder.Decode(&exact) != nil {
 		return ErrSchema
 	}
 	if err := validateExactNumbers(exact, value); err != nil {
@@ -31,18 +57,81 @@ func Validate(raw json.RawMessage, value any) error {
 	// were already checked with rational arithmetic; avoid re-rounding decimals.
 	removeCheckedNumericConstraints(exact, value)
 	validationSchema, err := json.Marshal(exact)
-	if err != nil || json.Unmarshal(validationSchema, &schema) != nil {
+	if err != nil {
 		return ErrSchema
 	}
 	validation, err := validationValue(value)
 	if err != nil {
 		return err
 	}
-	resolved, err := schema.Resolve(&jsonschema.ResolveOptions{Loader: func(*url.URL) (*jsonschema.Schema, error) { return nil, ErrSchema }})
+	resolved, err := resolveSchema(validationSchema)
 	if err != nil || resolved.Validate(validation) != nil {
 		return ErrSchema
 	}
 	return nil
+}
+
+func resolveSchema(raw []byte) (*jsonschema.Resolved, error) {
+	var key [sha256.Size]byte
+	cacheable := len(raw) <= maxCacheableSchemaBytes
+	if cacheable {
+		key = sha256.Sum256(raw)
+		if resolved, ok := cachedSchema(key, raw); ok {
+			return resolved, nil
+		}
+	}
+
+	var schema jsonschema.Schema
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		return nil, ErrSchema
+	}
+	resolved, err := schema.Resolve(&jsonschema.ResolveOptions{
+		Loader: func(*url.URL) (*jsonschema.Schema, error) { return nil, ErrSchema },
+	})
+	if err != nil {
+		return nil, err
+	}
+	if cacheable {
+		resolved = cacheSchema(key, raw, resolved)
+	}
+	return resolved, nil
+}
+
+func cachedSchema(key [sha256.Size]byte, raw []byte) (*jsonschema.Resolved, bool) {
+	resolvedSchemas.RLock()
+	entry, exists := resolvedSchemas.entries[key]
+	resolvedSchemas.RUnlock()
+	if !exists || !bytes.Equal(entry.bytes, raw) {
+		return nil, false
+	}
+	return entry.resolved, true
+}
+
+func cacheSchema(key [sha256.Size]byte, raw []byte, resolved *jsonschema.Resolved) *jsonschema.Resolved {
+	resolvedSchemas.Lock()
+	defer resolvedSchemas.Unlock()
+	if entry, exists := resolvedSchemas.entries[key]; exists {
+		if bytes.Equal(entry.bytes, raw) {
+			return entry.resolved
+		}
+		// A digest collision must never select or replace another compiled schema.
+		return resolved
+	}
+	for len(resolvedSchemas.entries) >= maxSchemaCacheEntries || resolvedSchemas.bytes+len(raw) > maxSchemaCacheBytes {
+		oldest := resolvedSchemas.order[resolvedSchemas.start]
+		entry := resolvedSchemas.entries[oldest]
+		delete(resolvedSchemas.entries, oldest)
+		resolvedSchemas.bytes -= len(entry.bytes)
+		resolvedSchemas.order[resolvedSchemas.start] = [sha256.Size]byte{}
+		resolvedSchemas.start = (resolvedSchemas.start + 1) % maxSchemaCacheEntries
+		resolvedSchemas.count--
+	}
+	resolvedSchemas.entries[key] = compiledSchema{bytes: append([]byte(nil), raw...), resolved: resolved}
+	resolvedSchemas.bytes += len(raw)
+	insertAt := (resolvedSchemas.start + resolvedSchemas.count) % maxSchemaCacheEntries
+	resolvedSchemas.order[insertAt] = key
+	resolvedSchemas.count++
+	return resolved
 }
 
 func validationValue(value any) (any, error) {
