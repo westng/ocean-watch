@@ -72,13 +72,27 @@ func main() {
 	}
 	userHome, _ := os.UserHomeDir()
 	executable, _ := os.Executable()
-	runner := cli.Runner{
-		PluginRoot:     filesystem.ResolvePluginRoot(filepath.Dir(executable)),
+	binDir := filepath.Dir(executable)
+	pluginRoot := filesystem.ResolvePluginRoot(binDir)
+	// A damaged distribution may be missing the plugin.json used for discovery.
+	if isSetupDoctor(os.Args[1:]) && filepath.Base(binDir) == "bin" && filepath.Base(filepath.Dir(binDir)) == ".codex-plugin" {
+		pluginRoot = filepath.Dir(filepath.Dir(binDir))
+	}
+	runner := newCLIRunner(pluginRoot, userHome)
+	os.Exit(runner.Execute(ctx, os.Args[1:]))
+}
+
+func isSetupDoctor(args []string) bool {
+	return len(args) >= 2 && args[0] == "setup" && args[1] == "doctor"
+}
+
+func newCLIRunner(pluginRoot, userHome string) cli.Runner {
+	return cli.Runner{
+		PluginRoot:     pluginRoot,
 		Routes:         application.DefaultRouteManifest(),
 		RuntimeVersion: effectiveRuntimeVersion(),
 		StateInspector: sqlite.Inspector{Path: filepath.Join(filesystem.StateHome(os.Getenv, userHome), "ads-plan-monitor", "state", "ocean-watch.db")},
 	}
-	os.Exit(runner.Execute(ctx, os.Args[1:]))
 }
 
 func effectiveRuntimeVersion() string {
@@ -149,6 +163,18 @@ func runRuntimeCommand(ctx context.Context, arguments []string) int {
 		if len(arguments) < 2 || arguments[1] != "--" {
 			fmt.Fprintln(os.Stderr, "runtime exec requires -- before the child arguments")
 			return 2
+		}
+		// Inspect the launcher's own bundle before selection can mask a missing file
+		// with a cached copy or prevent the diagnostic command from starting.
+		if manager.PluginRoot != "" && isSetupDoctor(arguments[2:]) {
+			runner := newCLIRunner(manager.PluginRoot, userHome)
+			runner.Getenv = func(key string) string {
+				if key == filesystem.ManagedRuntimeEnv {
+					return "1"
+				}
+				return os.Getenv(key)
+			}
+			return runner.Execute(ctx, arguments[2:])
 		}
 		candidate, lease, resolveErr := manager.ResolveLeased(ctx)
 		if resolveErr != nil {

@@ -332,6 +332,10 @@ func (runner Runner) runSetup(
 				check["status"] = "blocked"
 				check["message"] = "Runtime bundles are inconsistent or invalid."
 				check["remediation"] = "Reinstall the validated plugin bundle, then start a new task. Authorization does not need to be repeated."
+				if len(diagnostic.FileIssues) > 0 {
+					check["message"] = "Runtime file validation failed. See diagnostic.file_issues for paths and reasons."
+					check["remediation"] = "Reinstall the complete plugin bundle for your installation method, keep all files listed in its manifest, then rerun setup doctor."
+				}
 			}
 			return check
 		}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -212,6 +213,55 @@ func TestResolveKeepsValidSlotUntilSameVersionReplacementIsComplete(t *testing.T
 	}
 }
 
+func TestDiagnoseReportsFileIssuesByBundle(t *testing.T) {
+	root := t.TempDir()
+	version := "3.0.0+codex.test"
+	running := writeCandidate(t, root, "running", version, "same")
+	selected := writeCandidate(t, root, "selected", version, "same")
+	installed := writeCandidate(t, root, "installed", version, "same")
+	manager := testManager(root, running.PluginRoot, installed)
+	if err := manager.writeState(State{SchemaVersion: 2, Current: selected}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(running.PluginRoot, "f2", "resolve.py")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(running.PluginRoot, ".mcp.json"), []byte("modified"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(filepath.Dir(running.BinaryPath), "ocean-watch_darwin_arm64")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(selected.PluginRoot, pluginManifestPath), []byte("modified"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(installed.PluginRoot, runtimeManifestPath)); err != nil {
+		t.Fatal(err)
+	}
+	manager.ProbeVersion = func(context.Context, string) ([]byte, error) {
+		t.Fatal("invalid bundles must not run a version probe")
+		return nil, nil
+	}
+	result := manager.Diagnose(context.Background())
+	want := map[string][]FileIssue{
+		"running_bundle_invalid": {
+			{Path: ".mcp.json", Reason: "hash_mismatch"},
+			{Path: "f2/resolve.py", Reason: "missing"},
+			{Path: ".codex-plugin/bin/ocean-watch_darwin_arm64", Reason: "missing"},
+		},
+		"selected_bundle_invalid":  {{Path: pluginManifestPath, Reason: "hash_mismatch"}},
+		"installed_bundle_invalid": {{Path: runtimeManifestPath, Reason: "missing"}},
+	}
+	if !reflect.DeepEqual(result.FileIssues, want) {
+		t.Fatalf("unexpected file issues: %#v", result)
+	}
+	for issue := range want {
+		if !containsString(result.Issues, issue) {
+			t.Fatalf("missing issue %q in %#v", issue, result.Issues)
+		}
+	}
+}
+
 func TestDiagnoseReportsInstalledBundleDrift(t *testing.T) {
 	root := t.TempDir()
 	version := "1.0.9+codex.same"
@@ -233,7 +283,7 @@ func TestDiagnoseReportsInstalledBundleDrift(t *testing.T) {
 		return []byte("ocean-watch " + strings.SplitN(manifest.Version, "+", 2)[0]), nil
 	}
 	clean := manager.Diagnose(context.Background())
-	if len(clean.Issues) != 0 {
+	if len(clean.Issues) != 0 || len(clean.FileIssues) != 0 {
 		t.Fatalf("valid selected bundle produced diagnostic issues: %#v", clean)
 	}
 	writeCandidate(t, cacheRoot, version, version, "new")

@@ -8,10 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -94,6 +96,7 @@ type Manager struct {
 	releaseAnchor         string
 	anchorFixed           bool
 	releaseManifestSHA256 string
+	collectFileIssues     bool // Only doctor continues after a failed file check.
 }
 
 func (manager Manager) Resolve(ctx context.Context) (Candidate, error) {
@@ -742,10 +745,10 @@ func (manager Manager) validateCandidate(ctx context.Context, root, expectedVers
 	if err != nil || !rootInfo.IsDir() || rootInfo.Mode()&os.ModeSymlink != 0 {
 		return Candidate{}, errors.New("Ocean Watch plugin root must be a real directory")
 	}
-	manifestPath := filepath.Join(root, ".codex-plugin", "runtime-manifest.json")
+	manifestPath := filepath.Join(root, runtimeManifestPath)
 	manifestBytes, err := readRegularFile(manifestPath)
 	if err != nil {
-		return Candidate{}, fmt.Errorf("read Ocean Watch runtime manifest: %w", err)
+		return Candidate{}, readFailure(runtimeManifestPath, err)
 	}
 	if manager.releaseManifestSHA256 != "" {
 		digest := sha256.Sum256(manifestBytes)
@@ -757,7 +760,7 @@ func (manager Manager) validateCandidate(ctx context.Context, root, expectedVers
 	decoder := json.NewDecoder(strings.NewReader(string(manifestBytes)))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&manifest); err != nil {
-		return Candidate{}, fmt.Errorf("decode Ocean Watch runtime manifest: %w", err)
+		return Candidate{}, fileFailures{{Path: runtimeManifestPath, Reason: "invalid_manifest"}}
 	}
 	if manifest.Version == "" || expectedVersion != "" && manifest.Version != expectedVersion {
 		return Candidate{}, errors.New("Ocean Watch runtime version does not match the installed plugin")
@@ -767,68 +770,50 @@ func (manager Manager) validateCandidate(ctx context.Context, root, expectedVers
 	}
 	if manifest.SchemaVersion != 1 || manifest.Plugin.Name != pluginName ||
 		manifest.Plugin.Version != manifest.Version {
-		return Candidate{}, errors.New("Ocean Watch runtime manifest identity is invalid")
+		return Candidate{}, fileFailures{{Path: runtimeManifestPath, Reason: "invalid_identity"}}
 	}
-	pluginPath := filepath.Join(root, ".codex-plugin", "plugin.json")
-	pluginBytes, err := readRegularFile(pluginPath)
-	if err != nil {
-		return Candidate{}, fmt.Errorf("read Ocean Watch plugin manifest: %w", err)
-	}
-	if !matchesHash(pluginBytes, manifest.Plugin.SHA256) {
-		return Candidate{}, errors.New("Ocean Watch plugin manifest hash does not match its runtime manifest")
+	pluginBytes, failures := verifyBundleFile(root, pluginManifestPath, manifest.Plugin.SHA256)
+	if len(failures) != 0 {
+		return Candidate{}, failures
 	}
 	var plugin struct {
 		Name    string `json:"name"`
 		Version string `json:"version"`
 	}
 	if err := json.Unmarshal(pluginBytes, &plugin); err != nil || plugin.Name != pluginName || plugin.Version != manifest.Version {
-		return Candidate{}, errors.New("Ocean Watch plugin identity does not match its runtime manifest")
+		return Candidate{}, fileFailures{{Path: pluginManifestPath, Reason: "invalid_identity"}}
 	}
 	for _, required := range requiredResources {
 		if manifest.Resources[required] == "" {
-			return Candidate{}, fmt.Errorf("Ocean Watch runtime manifest is missing required resource %s", required)
+			return Candidate{}, fileFailures{{Path: required, Reason: "missing_manifest_entry"}}
 		}
 	}
-	for resourcePath, expectedHash := range manifest.Resources {
-		if !safeResourcePath(resourcePath) {
-			return Candidate{}, fmt.Errorf("Ocean Watch runtime resource path is invalid: %s", resourcePath)
+	for _, path := range slices.Sorted(maps.Keys(manifest.Resources)) {
+		_, issue := verifyBundleFile(root, path, manifest.Resources[path])
+		if issue != nil && !manager.collectFileIssues {
+			return Candidate{}, issue
 		}
-		resourceBytes, err := readRegularFile(filepath.Join(root, filepath.FromSlash(resourcePath)))
-		if err != nil {
-			return Candidate{}, fmt.Errorf("read Ocean Watch runtime resource %s: %w", resourcePath, err)
-		}
-		if !matchesHash(resourceBytes, expectedHash) {
-			return Candidate{}, fmt.Errorf("Ocean Watch runtime resource %s hash does not match its manifest", resourcePath)
-		}
+		failures = append(failures, issue...)
 	}
-	binaryNames := make([]string, 0, len(manifest.SHA256))
-	for name := range manifest.SHA256 {
-		if filepath.Base(name) != name || name == "." || name == ".." {
-			return Candidate{}, errors.New("Ocean Watch runtime manifest binary name is invalid")
+	for _, name := range slices.Sorted(maps.Keys(manifest.SHA256)) {
+		if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
+			return Candidate{}, fileFailures{{Path: runtimeManifestPath, Reason: "invalid_path"}}
 		}
-		binaryNames = append(binaryNames, name)
+		_, issue := verifyBundleFile(root, ".codex-plugin/bin/"+name, manifest.SHA256[name])
+		if issue != nil && !manager.collectFileIssues {
+			return Candidate{}, issue
+		}
+		failures = append(failures, issue...)
 	}
-	sort.Strings(binaryNames)
-	for _, name := range binaryNames {
-		wantHash := strings.ToLower(strings.TrimSpace(manifest.SHA256[name]))
-		if len(wantHash) != sha256.Size*2 {
-			return Candidate{}, errors.New("Ocean Watch runtime manifest has an invalid platform hash")
-		}
-		binaryBytes, readErr := readRegularFile(filepath.Join(root, ".codex-plugin", "bin", name))
-		if readErr != nil {
-			return Candidate{}, fmt.Errorf("read Ocean Watch runtime %s: %w", name, readErr)
-		}
-		actualHash := sha256.Sum256(binaryBytes)
-		if hex.EncodeToString(actualHash[:]) != wantHash {
-			return Candidate{}, fmt.Errorf("Ocean Watch runtime hash does not match its manifest: %s", name)
-		}
+	if len(failures) != 0 {
+		return Candidate{}, failures
 	}
 	name, err := manager.binaryName()
 	if err != nil {
 		return Candidate{}, err
 	}
 	if manifest.SHA256[name] == "" {
-		return Candidate{}, errors.New("Ocean Watch runtime manifest has no platform hash")
+		return Candidate{}, fileFailures{{Path: ".codex-plugin/bin/" + name, Reason: "missing_manifest_entry"}}
 	}
 	binaryPath := filepath.Join(root, ".codex-plugin", "bin", name)
 	probe := manager.ProbeVersion
@@ -845,12 +830,12 @@ func (manager Manager) validateCandidate(ctx context.Context, root, expectedVers
 	defer cancel()
 	output, err := probe(probeContext, binaryPath)
 	if err != nil || strings.TrimSpace(string(output)) != "ocean-watch "+strings.SplitN(manifest.Version, "+", 2)[0] {
-		return Candidate{}, errors.New("Ocean Watch runtime self-reported version does not match its manifest")
+		return Candidate{}, fileFailures{{Path: ".codex-plugin/bin/" + name, Reason: "version_check_failed"}}
 	}
 	bundleHash := sha256.Sum256(manifestBytes)
 	binaryInfo, err := os.Stat(binaryPath)
 	if err != nil {
-		return Candidate{}, err
+		return Candidate{}, readFailure(".codex-plugin/bin/"+name, err)
 	}
 	return Candidate{
 		Version: manifest.Version, PluginRoot: root, BinaryPath: binaryPath,

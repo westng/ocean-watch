@@ -66,6 +66,14 @@ Skill 必须原样展示 `rendered_markdown`，保留列顺序、日期范围、
 - 先展示广告主、对象 ID、端点、载荷摘要和阻断项，再接受提交确认。
 - 写入结果不确定时先回读官方状态对账，不跨端点盲目重试。
 
+## 运行时文件诊断
+
+运行 `skills/ads-plan-monitor/run setup doctor --json`，Windows 使用 `skills\ads-plan-monitor\run.cmd setup doctor --json`。启动器直接检查所在的插件包，并核对已选和已安装的运行时。查看 `checks` 中 `check_id` 为 `runtime` 的结果。
+
+当状态为 `blocked` 时，`diagnostic.issues` 中的 `running_bundle_invalid`、`selected_bundle_invalid` 和 `installed_bundle_invalid` 分别对应启动包、已选副本和已安装副本。若定位到文件，`diagnostic.file_issues` 会按这些错误码列出包内相对路径 `path` 和原因 `reason`。例如 `harness/index.mjs` 的 `missing` 表示文件缺失，`hash_mismatch` 表示文件内容与清单摘要不符，`unreadable` 表示读取或文件类型、权限检查失败。
+
+请从原安装渠道重新获取完整插件包，保留该包清单列出的全部资源和平台程序，再运行同一命令复查。若清单本身损坏，请先恢复清单所在的完整分发包。
+
 ## 常用示例
 
 ```bash
