@@ -7,18 +7,19 @@ import (
 )
 
 type ProductPageRequest struct {
-	AdvertiserID   string
-	AccessToken    string
-	ProductIDs     []string
-	ProductName    string
-	Tab            string
-	AwemeID        string
-	OnlyUnpromoted bool
-	OrderField     string
-	OrderType      string
-	Platform       string
-	Page           int
-	PageSize       int
+	OverallMarketing bool
+	AdvertiserID     string
+	AccessToken      string
+	ProductIDs       []string
+	ProductName      string
+	Tab              string
+	AwemeID          string
+	OnlyUnpromoted   bool
+	OrderField       string
+	OrderType        string
+	Platform         string
+	Page             int
+	PageSize         int
 }
 
 type PlanPageRequest struct {

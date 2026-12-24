@@ -68,6 +68,7 @@ type CredentialScope struct {
 }
 
 type ProductQuery struct {
+	AdlabScene string
 	CredentialScope
 	ProductIDs     []string
 	ProductName    string
@@ -94,6 +95,7 @@ type ProductResult struct {
 }
 
 type ProductFilters struct {
+	AdlabScene     string   `json:"adlab_scene"`
 	ProductIDs     []string `json:"product_ids,omitempty"`
 	ProductName    string   `json:"product_name,omitempty"`
 	Tab            string   `json:"tab"`
@@ -105,6 +107,7 @@ type ProductFilters struct {
 }
 
 type PlanListQuery struct {
+	AdlabScene, MarketingGoal string
 	CredentialScope
 	StartDate string
 	EndDate   string
@@ -116,6 +119,8 @@ type PlanListQuery struct {
 }
 
 type PlanListResult struct {
+	AdlabScene     string     `json:"adlab_scene"`
+	MarketingGoal  string     `json:"marketing_goal"`
 	Mode           string     `json:"mode"`
 	Endpoint       string     `json:"endpoint"`
 	AdvertiserID   string     `json:"advertiser_id"`
@@ -129,6 +134,7 @@ type PlanListResult struct {
 }
 
 type CompactPlan struct {
+	AdlabScene    string          `json:"adlab_scene,omitempty"`
 	AdID          string          `json:"ad_id,omitempty"`
 	Name          string          `json:"name,omitempty"`
 	Status        string          `json:"status,omitempty"`
@@ -267,7 +273,7 @@ func (service Service) QueryProducts(ctx context.Context, query ProductQuery, mo
 			pages++
 			result, fetchErr := service.Reader.FetchProducts(ctx, portqianchuan.ProductPageRequest{
 				AdvertiserID: query.AdvertiserID, AccessToken: lease.AccessToken,
-				ProductIDs: query.ProductIDs, ProductName: query.ProductName, Tab: query.Tab,
+				ProductIDs: query.ProductIDs, ProductName: query.ProductName, Tab: query.Tab, OverallMarketing: query.AdlabScene == "OVERALL_PROJECT",
 				AwemeID: query.AwemeID, OnlyUnpromoted: query.OnlyUnpromoted,
 				OrderField: query.OrderField, OrderType: query.OrderType, Platform: query.Platform,
 				Page: page, PageSize: query.PageSize,
@@ -289,7 +295,7 @@ func (service Service) QueryProducts(ctx context.Context, query ProductQuery, mo
 	}
 	return ProductResult{
 		Mode: mode, Endpoint: ProductEndpoint, AdvertiserID: query.AdvertiserID,
-		Filters: ProductFilters{ProductIDs: query.ProductIDs, ProductName: query.ProductName,
+		Filters: ProductFilters{AdlabScene: query.AdlabScene, ProductIDs: query.ProductIDs, ProductName: query.ProductName,
 			Tab: query.Tab, AwemeID: query.AwemeID, OnlyUnpromoted: query.OnlyUnpromoted,
 			OrderField: query.OrderField, OrderType: query.OrderType, Platform: query.Platform},
 		ProductCount: len(rows), Products: rows, PageCount: pages, RequestIDs: requestIDs,
@@ -323,7 +329,7 @@ func (service Service) ListPlans(ctx context.Context, query PlanListQuery) (Plan
 			result, fetchErr := service.Reader.FetchPlans(ctx, portqianchuan.PlanPageRequest{
 				AdvertiserID: query.AdvertiserID, AccessToken: lease.AccessToken,
 				StartTime: query.StartDate + " 00:00:00", EndTime: query.EndDate + " 23:59:59",
-				Status: query.Status, MarketingGoal: "VIDEO_PROM_GOODS", AdlabScene: "UNI_PROJECT",
+				Status: query.Status, MarketingGoal: query.MarketingGoal, AdlabScene: query.AdlabScene,
 				NeedCompensateInfo: true, Page: page, PageSize: query.PageSize,
 			})
 			if fetchErr != nil {
@@ -349,6 +355,7 @@ func (service Service) ListPlans(ctx context.Context, query PlanListQuery) (Plan
 		plans = displayed
 	}
 	return PlanListResult{
+		AdlabScene: query.AdlabScene, MarketingGoal: query.MarketingGoal,
 		Mode: "qianchuan_plan_list", Endpoint: PlanListEndpoint, AdvertiserID: query.AdvertiserID,
 		PlanCount: len(rows), DisplayedCount: len(displayed), Plans: plans, PageCount: pages,
 		DataPeriod: DatePeriod{StartDate: query.StartDate, EndDate: query.EndDate},
@@ -778,6 +785,7 @@ func (service Service) token(ctx context.Context, scope CredentialScope) (authap
 }
 
 func normalizeProductQuery(query ProductQuery) ProductQuery {
+	query.AdlabScene = defaultString(query.AdlabScene, "UNI_PROJECT")
 	query.CredentialScope = normalizeCredentialScope(query.CredentialScope)
 	for index := range query.ProductIDs {
 		query.ProductIDs[index] = strings.TrimSpace(query.ProductIDs[index])
@@ -792,6 +800,8 @@ func normalizeProductQuery(query ProductQuery) ProductQuery {
 }
 
 func (service Service) normalizePlanListQuery(query PlanListQuery) PlanListQuery {
+	query.AdlabScene = defaultString(query.AdlabScene, "UNI_PROJECT")
+	query.MarketingGoal = defaultString(query.MarketingGoal, "VIDEO_PROM_GOODS")
 	query.CredentialScope = normalizeCredentialScope(query.CredentialScope)
 	query.StartDate = strings.TrimSpace(query.StartDate)
 	query.EndDate = strings.TrimSpace(query.EndDate)
@@ -825,6 +835,12 @@ func normalizeCredentialScope(scope CredentialScope) CredentialScope {
 }
 
 func validateProductQuery(query ProductQuery) error {
+	if query.AdlabScene != "UNI_PROJECT" && query.AdlabScene != "OVERALL_PROJECT" {
+		return errors.New("adlab_scene must be UNI_PROJECT or OVERALL_PROJECT")
+	}
+	if query.AdlabScene == "OVERALL_PROJECT" && query.AwemeID != "" && query.AwemeID != "0" {
+		return errors.New("omit aweme_id for overall products or use 0 for the no-account scenario")
+	}
 	if err := validatePositiveID(query.AdvertiserID, "advertiser_id"); err != nil {
 		return err
 	}
@@ -833,7 +849,7 @@ func validateProductQuery(query ProductQuery) error {
 			return err
 		}
 	}
-	if query.AwemeID != "" {
+	if query.AwemeID != "" && !(query.AdlabScene == "OVERALL_PROJECT" && query.AwemeID == "0") {
 		if err := validatePositiveID(query.AwemeID, "aweme_id"); err != nil {
 			return err
 		}
@@ -854,6 +870,12 @@ func validateProductQuery(query ProductQuery) error {
 }
 
 func validatePlanListQuery(query PlanListQuery) error {
+	if query.AdlabScene != "UNI_PROJECT" && query.AdlabScene != "OVERALL_PROJECT" {
+		return errors.New("adlab_scene must be UNI_PROJECT or OVERALL_PROJECT")
+	}
+	if query.MarketingGoal != "VIDEO_PROM_GOODS" && query.MarketingGoal != "LIVE_PROM_GOODS" {
+		return errors.New("invalid marketing_goal")
+	}
 	if err := validatePositiveID(query.AdvertiserID, "advertiser_id"); err != nil {
 		return err
 	}
@@ -996,7 +1018,7 @@ func compactPlans(plans []domainqianchuan.Plan) []CompactPlan {
 		}
 		result = append(result, CompactPlan{
 			AdID: plan.AdID, Name: plan.Name, Status: plan.Status, OptStatus: plan.OptStatus,
-			CreateTime: plan.CreateTime, MarketingGoal: plan.MarketingGoal, CreatorIDs: creatorIDs,
+			CreateTime: plan.CreateTime, MarketingGoal: plan.MarketingGoal, AdlabScene: plan.AdlabScene, CreatorIDs: creatorIDs,
 			Budget: plan.Budget, SmartBidType: plan.SmartBidType, ROI2Goal: plan.ROI2Goal,
 		})
 	}

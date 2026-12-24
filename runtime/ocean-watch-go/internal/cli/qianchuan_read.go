@@ -52,6 +52,7 @@ func (values *repeatedValues) Set(value string) error {
 }
 
 type qianchuanProductOptions struct {
+	adlabScene     string
 	configPath     string
 	advertiserID   string
 	authAccountID  string
@@ -78,6 +79,7 @@ func parseQianchuanProductOptions(action string, args []string) (qianchuanProduc
 	flags.StringVar(&options.configPath, "config", "", "")
 	flags.StringVar(&options.advertiserID, "advertiser-id", "", "")
 	flags.StringVar(&options.authAccountID, "auth-account-id", "", "")
+	flags.StringVar(&options.adlabScene, "adlab-scene", "UNI_PROJECT", "")
 	flags.Var(&options.productIDs, "product-id", "")
 	flags.StringVar(&options.name, "name", "", "")
 	flags.StringVar(&options.tab, "tab", "ALL", "")
@@ -108,7 +110,7 @@ func parseQianchuanProductOptions(action string, args []string) (qianchuanProduc
 			return qianchuanProductOptions{}, err
 		}
 	}
-	if err := validateCLIPositiveID(options.awemeID, "aweme_id", false); err != nil {
+	if err := validateCLIPositiveID(options.awemeID, "aweme_id", false); err != nil && !(options.adlabScene == "OVERALL_PROJECT" && options.awemeID == "0") {
 		return qianchuanProductOptions{}, err
 	}
 	if action == "search" && len(options.productIDs) == 0 && options.name == "" {
@@ -139,14 +141,15 @@ func parseQianchuanProductOptions(action string, args []string) (qianchuanProduc
 }
 
 type qianchuanPlanOptions struct {
-	configPath    string
-	advertiserID  string
-	authAccountID string
-	adID          string
-	maxPages      int
-	top           int
-	full          bool
-	out           string
+	adlabScene, marketingGoal string
+	configPath                string
+	advertiserID              string
+	authAccountID             string
+	adID                      string
+	maxPages                  int
+	top                       int
+	full                      bool
+	out                       string
 }
 
 type qianchuanMaterialOptions struct {
@@ -236,6 +239,10 @@ func parseQianchuanPlanOptions(action string, args []string) (qianchuanPlanOptio
 	flags.StringVar(&options.authAccountID, "auth-account-id", "", "")
 	flags.StringVar(&options.adID, "ad-id", "", "")
 	flags.IntVar(&options.maxPages, "max-pages", applicationqianchuan.DefaultMaxPages, "")
+	if action == "list" {
+		flags.StringVar(&options.adlabScene, "adlab-scene", "UNI_PROJECT", "")
+		flags.StringVar(&options.marketingGoal, "marketing-goal", "VIDEO_PROM_GOODS", "")
+	}
 	flags.IntVar(&options.top, "top", 0, "")
 	flags.BoolVar(&options.full, "full", false, "")
 	flags.StringVar(&options.out, "out", "", "")
@@ -323,7 +330,7 @@ func RunQianchuanRead(
 			CredentialScope: applicationqianchuan.CredentialScope{
 				AdvertiserID: options.advertiserID, AuthAccountID: options.authAccountID,
 			},
-			ProductIDs: []string(options.productIDs), ProductName: options.name,
+			AdlabScene: options.adlabScene, ProductIDs: []string(options.productIDs), ProductName: options.name,
 			Tab: options.tab, AwemeID: options.awemeID, OnlyUnpromoted: options.onlyUnpromoted,
 			OrderField: options.orderField, OrderType: options.orderType, Platform: options.platform,
 			PageSize: options.pageSize, MaxPages: options.maxPages,
@@ -342,7 +349,7 @@ func RunQianchuanRead(
 		case "list":
 			result, err = service.ListPlans(ctx, applicationqianchuan.PlanListQuery{
 				CredentialScope: scope, PageSize: applicationqianchuan.DefaultPageSize,
-				MaxPages: options.maxPages, Top: options.top, Full: options.full,
+				AdlabScene: options.adlabScene, MarketingGoal: options.marketingGoal, MaxPages: options.maxPages, Top: options.top, Full: options.full,
 			})
 		case "show":
 			result, err = service.ShowPlan(ctx, scope, options.adID)

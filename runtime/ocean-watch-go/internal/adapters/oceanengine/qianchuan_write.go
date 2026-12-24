@@ -24,55 +24,105 @@ type QianchuanWriteAdapter struct {
 	Factory *ClientFactory
 }
 
-func (adapter QianchuanWriteAdapter) ValidateCreatePlan(
-	advertiserID string,
-	payload json.RawMessage,
-) error {
-	parsedAdvertiserID, err := parsePositiveID(advertiserID, "advertiser_id")
+// Decode against the exact endpoint model before any request can be sent.
+func decodePlanCreate(request portqianchuan.CreatePlanRequest) (any, error) {
+	advertiserID, err := parsePositiveID(request.AdvertiserID, "advertiser_id")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var decoded models.QianchuanUniAwemeAdCreateV10Request
-	if err := decodeStrictQianchuanPayload(payload, &decoded, "plan create"); err != nil {
-		return err
+	var header struct {
+		AdvertiserID int64  `json:"advertiser_id"`
+		Goal         string `json:"marketing_goal"`
 	}
-	if decoded.AdvertiserId != parsedAdvertiserID {
-		return errors.New("Qianchuan plan advertiser_id does not match write scope")
+	if json.Unmarshal(request.Payload, &header) != nil || header.AdvertiserID != advertiserID {
+		return nil, errors.New("Qianchuan plan advertiser_id does not match write scope")
 	}
-	return nil
+	var payload any
+	switch request.AdlabScene {
+	case "", "UNI_PROJECT":
+		payload = &models.QianchuanUniAwemeAdCreateV10Request{}
+	case "OVERALL_PROJECT":
+		switch header.Goal {
+		case "VIDEO_PROM_GOODS":
+			payload = &models.QianchuanOverallVideoCreateV10Request{}
+		case "LIVE_PROM_GOODS":
+			payload = &models.QianchuanOverallLiveCreateV10Request{}
+		default:
+			return nil, errors.New("unsupported overall plan marketing_goal")
+		}
+	default:
+		return nil, errors.New("unsupported plan adlab_scene")
+	}
+	if err := decodeStrictQianchuanPayload(request.Payload, payload, "plan create"); err != nil {
+		return nil, err
+	}
+	return payload, nil
 }
 
-func (adapter QianchuanWriteAdapter) CreatePlan(
-	ctx context.Context,
-	request portqianchuan.CreatePlanRequest,
-) (portqianchuan.WriteResult, error) {
-	client, advertiserID, err := adapter.client(request.AdvertiserID, request.AccessToken)
+func (adapter QianchuanWriteAdapter) ValidateCreatePlan(request portqianchuan.CreatePlanRequest) error {
+	_, err := decodePlanCreate(request)
+	return err
+}
+
+func (adapter QianchuanWriteAdapter) CreatePlan(ctx context.Context, request portqianchuan.CreatePlanRequest) (portqianchuan.WriteResult, error) {
+	payload, err := decodePlanCreate(request)
 	if err != nil {
 		return portqianchuan.WriteResult{}, notSentWriteFailure(err)
 	}
-	var payload models.QianchuanUniAwemeAdCreateV10Request
-	if err := decodeStrictQianchuanPayload(request.Payload, &payload, "plan create"); err != nil {
+	client, _, err := adapter.client(request.AdvertiserID, request.AccessToken)
+	if err != nil {
 		return portqianchuan.WriteResult{}, notSentWriteFailure(err)
 	}
-	if payload.AdvertiserId != advertiserID {
-		return portqianchuan.WriteResult{}, notSentWriteFailure(
-			errors.New("Qianchuan plan advertiser_id does not match write scope"),
-		)
+	var id *int64
+	var requestID *string
+	var httpResponse *http.Response
+	switch plan := payload.(type) {
+	case *models.QianchuanUniAwemeAdCreateV10Request:
+		response, responseInfo, sdkErr := client.sdk.QianchuanUniAwemeAdCreateV10Api().Post(ctx).AccessToken(request.AccessToken).QianchuanUniAwemeAdCreateV10Request(*plan).Execute()
+		httpResponse = responseInfo
+		if response == nil {
+			err = GuardEnvelope(httpResponse, sdkErr, nil, nil, nil, true, false)
+		} else {
+			requestID = response.RequestId
+			err = GuardEnvelope(httpResponse, sdkErr, response.Code, response.Message, requestID, true, response.Data != nil)
+			if response.Data != nil {
+				id = response.Data.AdId
+			}
+		}
+	case *models.QianchuanOverallVideoCreateV10Request:
+		response, responseInfo, sdkErr := client.sdk.QianchuanOverallVideoCreateV10Api().Post(ctx).AccessToken(request.AccessToken).QianchuanOverallVideoCreateV10Request(*plan).Execute()
+		httpResponse = responseInfo
+		if response == nil {
+			err = GuardEnvelope(httpResponse, sdkErr, nil, nil, nil, true, false)
+		} else {
+			requestID = response.RequestId
+			err = GuardEnvelope(httpResponse, sdkErr, response.Code, response.Message, requestID, true, response.Data != nil)
+			if response.Data != nil {
+				id = response.Data.AdId
+			}
+		}
+	case *models.QianchuanOverallLiveCreateV10Request:
+		response, responseInfo, sdkErr := client.sdk.QianchuanOverallLiveCreateV10Api().Post(ctx).AccessToken(request.AccessToken).QianchuanOverallLiveCreateV10Request(*plan).Execute()
+		httpResponse = responseInfo
+		if response == nil {
+			err = GuardEnvelope(httpResponse, sdkErr, nil, nil, nil, true, false)
+		} else {
+			requestID = response.RequestId
+			err = GuardEnvelope(httpResponse, sdkErr, response.Code, response.Message, requestID, true, response.Data != nil)
+			if response.Data != nil {
+				id = response.Data.AdId
+			}
+		}
+	default:
+		return portqianchuan.WriteResult{}, notSentWriteFailure(errors.New("unsupported plan model"))
 	}
-	response, httpResponse, sdkErr := client.sdk.QianchuanUniAwemeAdCreateV10Api().Post(ctx).
-		AccessToken(request.AccessToken).QianchuanUniAwemeAdCreateV10Request(payload).Execute()
-	if err := guardQianchuanCreate(response, httpResponse, sdkErr); err != nil {
+	if err != nil {
 		return portqianchuan.WriteResult{}, classifyWriteFailure(err, httpResponse)
 	}
-	if response.Data.AdId == nil || *response.Data.AdId <= 0 {
-		return portqianchuan.WriteResult{}, unknownWriteFailure(
-			errors.New("Qianchuan plan success response is missing ad_id"),
-		)
+	if id == nil || *id <= 0 {
+		return portqianchuan.WriteResult{}, unknownWriteFailure(errors.New("Qianchuan plan success response is missing ad_id"))
 	}
-	return portqianchuan.WriteResult{
-		ObjectID:  strconv.FormatInt(*response.Data.AdId, 10),
-		RequestID: stringValue(response.RequestId), RowErrors: []portqianchuan.RowError{},
-	}, nil
+	return portqianchuan.WriteResult{ObjectID: strconv.FormatInt(*id, 10), RequestID: stringValue(requestID), RowErrors: []portqianchuan.RowError{}}, nil
 }
 
 func (adapter QianchuanWriteAdapter) AddMaterials(
@@ -376,20 +426,6 @@ func parseQianchuanDecimal(value, field string) (float64, error) {
 		return 0, fmt.Errorf("Qianchuan %s exceeds the supported numeric range", field)
 	}
 	return parsed, nil
-}
-
-func guardQianchuanCreate(
-	response *models.QianchuanUniAwemeAdCreateV10Response,
-	httpResponse *http.Response,
-	sdkErr error,
-) error {
-	if response == nil {
-		return GuardEnvelope(httpResponse, sdkErr, nil, nil, nil, true, false)
-	}
-	return GuardEnvelope(
-		httpResponse, sdkErr, response.Code, response.Message, response.RequestId,
-		true, response.Data != nil,
-	)
 }
 
 func guardQianchuanMaterialAdd(

@@ -519,6 +519,10 @@ func (reader *workflowReader) addPlan(adID, uid string) {
 func (reader *workflowReader) FetchPlans(_ context.Context, request portqianchuan.PlanPageRequest) (domainqianchuan.PlanPage, error) {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
+	if request.AdlabScene == "OVERALL_PROJECT" {
+		reader.counts["overall_plans"]++
+		return domainqianchuan.PlanPage{PageInfo: domainqianchuan.PageInfo{Page: 1}}, nil
+	}
 	reader.counts["plans"]++
 	if request.StartTime != "2026-11-01 00:00:00" || request.MarketingGoal != "VIDEO_PROM_GOODS" || request.AdlabScene != "UNI_PROJECT" {
 		return domainqianchuan.PlanPage{}, errors.New("incorrect plan inventory scope")

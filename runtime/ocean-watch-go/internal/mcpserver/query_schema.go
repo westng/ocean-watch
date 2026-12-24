@@ -100,6 +100,8 @@ const qianchuanProductsOutputSchema = objectOneOf + qianchuanProductsSuccessSche
 const qianchuanPlansInputSchema = `{
   "type":"object","additionalProperties":false,"required":["advertiser_id"],
   "properties":{
+    "adlab_scene":{"type":"string","enum":["OVERALL_PROJECT","UNI_PROJECT"],"default":"OVERALL_PROJECT"},
+    "marketing_goal":{"type":"string","enum":["VIDEO_PROM_GOODS","LIVE_PROM_GOODS"],"default":"VIDEO_PROM_GOODS"},
     "advertiser_id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"},"auth_account_id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"},
     "start_date":{"type":"string","format":"date"},"end_date":{"type":"string","format":"date"},
     "status":{"type":"string","enum":["ALL","ALL_INCLUDE_DELETED","DELIVERY_OK","DISABLE","AUDIT","DELETED","SYSTEM_DISABLE","OFFLINE_AUDIT","OFFLINE_BALANCE","OFFLINE_BUDGET","TIME_DONE","TIME_NO_REACH"],"default":"ALL"},
@@ -113,7 +115,7 @@ const qianchuanPlanItemSchema = `{
   "properties":{
     "ad_id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"},"name":{"type":"string","maxLength":500},
     "status":{"type":"string","maxLength":128},"opt_status":{"type":"string","maxLength":128},"create_time":{"type":"string","maxLength":128},
-    "marketing_goal":{"type":"string","maxLength":128},"creator_ids":{"type":"array","maxItems":1000,"items":{"type":"string","maxLength":128}},
+    "adlab_scene":{"type":"string","enum":["OVERALL_PROJECT","UNI_PROJECT"]},"marketing_goal":{"type":"string","maxLength":128},"creator_ids":{"type":"array","maxItems":1000,"items":{"type":"string","maxLength":128}},
     "budget":{"type":["number","null"]},"smart_bid_type":{"type":"string","maxLength":128},"roi2_goal":{"type":["number","null"]}
   }
 }`
@@ -137,6 +139,7 @@ const qianchuanPlanInputSchema = `{
   "type":"object","additionalProperties":false,"required":["advertiser_id","ad_id"],
   "properties":{
     "advertiser_id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"},"auth_account_id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"},
+    "adlab_scene":{"type":"string","enum":["OVERALL_PROJECT","UNI_PROJECT"],"default":"OVERALL_PROJECT"},
     "ad_id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"},"include_materials":{"type":"boolean","default":false}
   }
 }`
@@ -152,7 +155,7 @@ const qianchuanPlanSuccessSchema = `{
       "properties":{
         "ad_id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"},"name":{"type":"string","maxLength":500},"status":{"type":"string","maxLength":128},
         "opt_status":{"type":"string","maxLength":128},"create_time":{"type":"string","maxLength":128},"modify_time":{"type":"string","maxLength":128},
-        "marketing_goal":{"type":"string","maxLength":128},"aweme_id":{"type":"string","maxLength":128},
+        "adlab_scene":{"type":"string","enum":["OVERALL_PROJECT","UNI_PROJECT"]},"marketing_goal":{"type":"string","maxLength":128},"aweme_id":{"type":"string","maxLength":128},
         "creators":{"type":"array","maxItems":1000,"items":{"type":"object","additionalProperties":false,"required":["aweme_id","visible_id","name"],"properties":{
           "aweme_id":{"type":"string","maxLength":128},"visible_id":{"type":"string","maxLength":128},"name":{"type":"string","maxLength":500}
         }}},

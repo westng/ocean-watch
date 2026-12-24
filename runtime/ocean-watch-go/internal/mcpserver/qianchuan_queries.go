@@ -92,6 +92,7 @@ type qianchuanAuthorizationItem struct {
 }
 
 type qianchuanProductsInput struct {
+	AdlabScene    string   `json:"adlab_scene,omitempty"`
 	AdvertiserID  string   `json:"advertiser_id"`
 	AuthAccountID string   `json:"auth_account_id"`
 	ProductIDs    []string `json:"product_ids"`
@@ -122,6 +123,8 @@ type qianchuanProductItem struct {
 }
 
 type qianchuanPlansInput struct {
+	AdlabScene    string `json:"adlab_scene,omitempty"`
+	MarketingGoal string `json:"marketing_goal,omitempty"`
 	AdvertiserID  string `json:"advertiser_id"`
 	AuthAccountID string `json:"auth_account_id"`
 	StartDate     string `json:"start_date"`
@@ -149,6 +152,7 @@ type queryDateRange struct {
 }
 
 type qianchuanPlanItem struct {
+	AdlabScene    string          `json:"adlab_scene,omitempty"`
 	AdID          string          `json:"ad_id"`
 	Name          string          `json:"name"`
 	Status        string          `json:"status"`
@@ -179,6 +183,7 @@ type qianchuanPlanOutput struct {
 }
 
 type qianchuanPlanDetailItem struct {
+	AdlabScene    string                 `json:"adlab_scene,omitempty"`
 	AdID          string                 `json:"ad_id"`
 	Name          string                 `json:"name"`
 	Status        string                 `json:"status"`
@@ -400,10 +405,10 @@ func (runtime Runtime) getQianchuanAuthorization(ctx context.Context, request *m
 
 func (runtime Runtime) searchQianchuanProducts(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	started, requestID := runtime.now(), runtime.requestID()
-	input := qianchuanProductsInput{Limit: 50}
+	input := qianchuanProductsInput{Limit: 50, AdlabScene: "OVERALL_PROJECT"}
 	if err := decodeStrict(request.Params.Arguments, &input); err != nil ||
 		!requiredDecimalID(input.AdvertiserID) || !optionalDecimalID(input.AuthAccountID) ||
-		len(input.ProductIDs) > 30 || !allDecimalIDs(input.ProductIDs) || input.Limit < 1 || input.Limit > 100 ||
+		(input.AdlabScene != "UNI_PROJECT" && input.AdlabScene != "OVERALL_PROJECT") || len(input.ProductIDs) > 30 || !allDecimalIDs(input.ProductIDs) || input.Limit < 1 || input.Limit > 100 ||
 		len([]rune(strings.TrimSpace(input.ProductName))) > 100 {
 		return runtime.failureResult(started, requestID, "search_qianchuan_products", invalidArgumentFailure()), nil
 	}
@@ -411,6 +416,7 @@ func (runtime Runtime) searchQianchuanProducts(ctx context.Context, request *mcp
 		return runtime.failureResult(started, requestID, "search_qianchuan_products", internalFailure()), nil
 	}
 	result, err := runtime.QianchuanReads.QueryProducts(ctx, applicationqianchuan.ProductQuery{
+		AdlabScene: input.AdlabScene,
 		CredentialScope: applicationqianchuan.CredentialScope{
 			AdvertiserID: input.AdvertiserID, AuthAccountID: input.AuthAccountID,
 		},
@@ -439,8 +445,9 @@ func (runtime Runtime) searchQianchuanProducts(ctx context.Context, request *mcp
 
 func (runtime Runtime) listQianchuanPlans(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	started, requestID := runtime.now(), runtime.requestID()
-	input := qianchuanPlansInput{Status: "ALL", Limit: 50}
+	input := qianchuanPlansInput{Status: "ALL", Limit: 50, AdlabScene: "OVERALL_PROJECT", MarketingGoal: "VIDEO_PROM_GOODS"}
 	if err := decodeStrict(request.Params.Arguments, &input); err != nil ||
+		(input.AdlabScene != "UNI_PROJECT" && input.AdlabScene != "OVERALL_PROJECT") || (input.MarketingGoal != "VIDEO_PROM_GOODS" && input.MarketingGoal != "LIVE_PROM_GOODS") ||
 		!requiredDecimalID(input.AdvertiserID) || !optionalDecimalID(input.AuthAccountID) ||
 		!validOptionalDateRange(input.StartDate, input.EndDate) || !validPlanStatus(input.Status) ||
 		input.Limit < 1 || input.Limit > 100 {
@@ -450,6 +457,7 @@ func (runtime Runtime) listQianchuanPlans(ctx context.Context, request *mcp.Call
 		return runtime.failureResult(started, requestID, "list_qianchuan_plans", internalFailure()), nil
 	}
 	result, err := runtime.QianchuanReads.ListPlans(ctx, applicationqianchuan.PlanListQuery{
+		AdlabScene: input.AdlabScene, MarketingGoal: input.MarketingGoal,
 		CredentialScope: applicationqianchuan.CredentialScope{
 			AdvertiserID: input.AdvertiserID, AuthAccountID: input.AuthAccountID,
 		},
@@ -624,7 +632,7 @@ func compactPlanItems(value any) ([]qianchuanPlanItem, error) {
 	for index, row := range rows {
 		items[index] = qianchuanPlanItem{
 			AdID: row.AdID, Name: row.Name, Status: row.Status, OptStatus: row.OptStatus,
-			CreateTime: row.CreateTime, MarketingGoal: row.MarketingGoal,
+			CreateTime: row.CreateTime, MarketingGoal: row.MarketingGoal, AdlabScene: row.AdlabScene,
 			CreatorIDs: append([]string(nil), row.CreatorIDs...), Budget: row.Budget,
 			SmartBidType: row.SmartBidType, ROI2Goal: row.ROI2Goal,
 		}
@@ -646,7 +654,7 @@ func presentPlanDetail(row domainqianchuan.PlanDetail) qianchuanPlanDetailItem {
 	}
 	return qianchuanPlanDetailItem{
 		AdID: row.AdID, Name: row.Name, Status: row.Status, OptStatus: row.OptStatus,
-		CreateTime: row.CreateTime, ModifyTime: row.ModifyTime, MarketingGoal: row.MarketingGoal,
+		CreateTime: row.CreateTime, ModifyTime: row.ModifyTime, MarketingGoal: row.MarketingGoal, AdlabScene: row.AdlabScene,
 		AwemeID: row.AwemeID, Creators: creators, Products: products, Budget: row.Budget,
 		BudgetMode: row.BudgetMode, SmartBidType: row.SmartBidType, ROI2Goal: row.ROI2Goal,
 	}

@@ -44,6 +44,7 @@ type PlanGroupIdentity struct {
 	ProductIDs   []string `json:"product_ids"`
 	PlanType     string   `json:"plan_type"`
 	Business     string   `json:"business"`
+	AdlabScene   string   `json:"adlab_scene,omitempty"`
 }
 
 type PlanGroup struct {
@@ -103,7 +104,7 @@ func NewPlanGroupIdentity(advertiserID, templateID, creatorID string, productIDs
 	}
 	return PlanGroupIdentity{
 		AdvertiserID: advertiserID, TemplateID: templateID, CreatorID: creatorID,
-		ProductIDs: products, PlanType: strings.TrimSpace(planType), Business: strings.TrimSpace(business),
+		ProductIDs: products, PlanType: strings.TrimSpace(planType), Business: strings.TrimSpace(business), AdlabScene: "UNI_PROJECT",
 	}, nil
 }
 
@@ -111,6 +112,13 @@ func CanonicalPlanGroupIdentity(identity PlanGroupIdentity) ([]byte, error) {
 	normalized, err := NewPlanGroupIdentity(identity.AdvertiserID, identity.TemplateID, identity.CreatorID, identity.ProductIDs, identity.PlanType, identity.Business)
 	if err != nil {
 		return nil, err
+	}
+	normalized.AdlabScene = strings.TrimSpace(identity.AdlabScene)
+	if normalized.AdlabScene == "" {
+		normalized.AdlabScene = "UNI_PROJECT"
+	}
+	if normalized.AdlabScene != "UNI_PROJECT" && normalized.AdlabScene != "OVERALL_PROJECT" {
+		return nil, errors.New("plan group identity has an unsupported adlab_scene")
 	}
 	return json.Marshal(normalized)
 }

@@ -161,6 +161,28 @@ func TestQianchuanWriteAdapterUsesGeneratedServices(t *testing.T) {
 	}
 }
 
+func TestQianchuanWriteAdapterDispatchesOverallVideoCreate(t *testing.T) {
+	const endpoint = "/open_api/v1.0/qianchuan/overall_video/create/"
+	transport := &qianchuanWriteTransport{response: func(call qianchuanWriteCall) (int, string, error) {
+		if call.Path != endpoint {
+			return http.StatusNotFound, "{}", nil
+		}
+		return http.StatusOK, `{"code":0,"message":"OK","request_id":"overall-create","data":{"ad_id":2000000000000001}}`, nil
+	}}
+	adapter := newQianchuanWriteAdapter(t, transport)
+	payload := json.RawMessage(`{"advertiser_id":1000000000000001,"marketing_goal":"VIDEO_PROM_GOODS","name":"Overall fixture","product_ids":[4000000000000001],"delivery_setting":{"smart_bid_type":"SMART_BID_CUSTOM","roi2_goal":1.75,"budget":5000,"video_schedule_type":"SCHEDULE_FROM_NOW"},"multi_product_creative_list":[{"product_id":4000000000000001,"aweme_uid":5000000000000001}]}`)
+	result, err := adapter.CreatePlan(testRequestContext(t, "qianchuan"), portqianchuan.CreatePlanRequest{
+		AdvertiserID: qianchuanWriteAdvertiserID, AccessToken: qianchuanWriteToken,
+		AdlabScene: "OVERALL_PROJECT", Payload: payload,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(transport.calls) != 1 || transport.calls[0].Path != endpoint || result.ObjectID != qianchuanWriteAdID || result.RequestID != "overall-create" {
+		t.Fatalf("overall create dispatch changed: calls=%#v result=%#v", transport.calls, result)
+	}
+}
+
 func TestQianchuanWriteAdapterClassifiesDispatchBoundary(t *testing.T) {
 	t.Run("payload blocked before transport", func(t *testing.T) {
 		transport := &qianchuanWriteTransport{}

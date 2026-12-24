@@ -131,6 +131,7 @@ type PlanPage struct {
 }
 
 type PlanDetail struct {
+	AdlabScene    string          `json:"adlab_scene,omitempty"`
 	AdID          string          `json:"ad_id"`
 	Name          string          `json:"name,omitempty"`
 	Status        string          `json:"status,omitempty"`

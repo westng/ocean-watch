@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,6 +33,7 @@ var supportedWorkImageModes = map[string]struct{}{
 
 type BatchRequest struct {
 	AdvertiserID     string
+	AdlabScene       string
 	AuthAccountID    string
 	BusinessDate     string
 	ReadAccessToken  string
@@ -147,6 +149,7 @@ type normalizedBatchRequest struct {
 	BatchRequest
 	payloadObject map[string]any
 	productIDs    []string
+	scene         string
 	groups        []batchGroup
 	businessDate  string
 }
@@ -441,6 +444,11 @@ func (service BatchService) executeExistingGroup(
 ) (BatchGroupResult, error) {
 	result.AdID, result.PlanName, result.PlanStatus = plan.AdID, plan.Name, plan.Status
 	result.ProductIDs = append([]string(nil), plan.ProductIDs...)
+	if plan.AdlabScene == "OVERALL_PROJECT" {
+		result.Status, result.ErrorCode = "unsupported_scene", "OVERALL_MATERIAL_WRITE_UNVERIFIED"
+		result.Error = "overall plan material writes require a verified scene-specific endpoint"
+		return result, nil
+	}
 	eligible := filterWorksForProducts(group.works, plan.ProductIDs)
 	if len(eligible) == 0 {
 		result.Status = "skipped"
@@ -541,6 +549,11 @@ func (service BatchService) executeNewGroup(
 	dispatcher *sharedplans.OnceDispatcher,
 	capability domainplans.WriteCapability,
 ) (BatchGroupResult, error) {
+	if request.scene == "OVERALL_PROJECT" && len(group.works) > BatchMaterialLimit {
+		result.Status, result.ErrorCode = "unsupported_scene", "OVERALL_BATCH_LIMIT"
+		result.Error = "overall video plans currently support at most 100 works per new plan"
+		return result, nil
+	}
 	first, remaining := splitVerifiedWorks(group.works, BatchMaterialLimit)
 	planName, err := service.planName(request, group)
 	if err != nil {
@@ -556,7 +569,7 @@ func (service BatchService) executeNewGroup(
 	if !request.Submit {
 		result.Status = "would_create"
 		write := BatchWrite{
-			Endpoint: CreateEndpoint, Status: "would_create", ItemIDs: verifiedWorkIDs(first),
+			Endpoint: createEndpoint(request.scene, "VIDEO_PROM_GOODS"), Status: "would_create", ItemIDs: verifiedWorkIDs(first),
 		}
 		if request.IncludePayloads {
 			write.Payload = append(json.RawMessage(nil), payload...)
@@ -571,7 +584,7 @@ func (service BatchService) executeNewGroup(
 		return result, nil
 	}
 	normalizedCreate, err := normalizeCreateRequest(CreateRequest{
-		AdvertiserID: request.AdvertiserID, AuthAccountID: request.AuthAccountID,
+		AdlabScene: request.scene, AdvertiserID: request.AdvertiserID, AuthAccountID: request.AuthAccountID,
 		Submit: true, Payload: payload, VisibleID: group.creator.VisibleID,
 		OperationKey: batchOperationKey(
 			request.businessDate, group.groupID, "create", "new", verifiedWorkIDs(group.works),
@@ -587,7 +600,7 @@ func (service BatchService) executeNewGroup(
 		Capability: capability, AccessToken: accessToken, Dispatcher: dispatcher,
 	})
 	createWrite := BatchWrite{
-		Endpoint: CreateEndpoint, ItemIDs: verifiedWorkIDs(first),
+		Endpoint: createEndpoint(request.scene, "VIDEO_PROM_GOODS"), ItemIDs: verifiedWorkIDs(first),
 		DispatchState: created.DispatchState, RequestID: created.RequestID,
 	}
 	if request.IncludePayloads {
@@ -864,6 +877,21 @@ func normalizeBatchRequest(request BatchRequest) (normalizedBatchRequest, error)
 	if fmt.Sprint(object["advertiser_id"]) != request.AdvertiserID || object["marketing_goal"] != "VIDEO_PROM_GOODS" {
 		return normalizedBatchRequest{}, errors.New("Qianchuan batch template payload does not match advertiser and product goal")
 	}
+	scene := strings.TrimSpace(request.AdlabScene)
+	if payloadScene, ok := object["adlab_scene"].(string); ok {
+		if scene != "" && scene != payloadScene {
+			return normalizedBatchRequest{}, errors.New("Qianchuan batch scene conflicts with its template payload")
+		}
+		scene = payloadScene
+	}
+	if scene == "" {
+		scene = "UNI_PROJECT"
+	}
+	if scene != "UNI_PROJECT" && scene != "OVERALL_PROJECT" {
+		return normalizedBatchRequest{}, errors.New("Qianchuan batch scene is unsupported")
+	}
+	request.AdlabScene = scene
+	delete(object, "adlab_scene")
 	productIDs, err := payloadIDs(object["product_ids"], "product_ids", 30)
 	if err != nil {
 		return normalizedBatchRequest{}, err
@@ -937,6 +965,7 @@ func normalizeBatchRequest(request BatchRequest) (normalizedBatchRequest, error)
 		if identityErr != nil {
 			return normalizedBatchRequest{}, identityErr
 		}
+		identity.AdlabScene = scene
 		groupID, groupErr := domainqianchuan.GroupID(identity)
 		if groupErr != nil {
 			return normalizedBatchRequest{}, groupErr
@@ -984,7 +1013,7 @@ func normalizeBatchRequest(request BatchRequest) (normalizedBatchRequest, error)
 	}
 	return normalizedBatchRequest{
 		BatchRequest: request, payloadObject: object,
-		productIDs: productIDs, groups: groups,
+		productIDs: productIDs, scene: scene, groups: groups,
 	}, nil
 }
 
@@ -1167,6 +1196,41 @@ func buildBatchCreatePayload(
 	works []VerifiedWork,
 ) (json.RawMessage, error) {
 	object := cloneMap(request.payloadObject)
+	if request.scene == "OVERALL_PROJECT" {
+		if object["delivery_setting"].(map[string]any)["smart_bid_type"] != "SMART_BID_CUSTOM" {
+			return nil, errors.New("overall batch requires custom smart bidding")
+		}
+		creatives := make([]map[string]any, 0, len(productIDs))
+		for _, productID := range productIDs {
+			product, err := strconv.ParseInt(productID, 10, 64)
+			if err != nil || product <= 0 {
+				return nil, errors.New("Qianchuan product_id exceeds the official integer range")
+			}
+			videos := make([]map[string]any, 0, len(works))
+			for _, work := range works {
+				if !slices.Contains(work.MatchedProductIDs, productID) {
+					continue
+				}
+				itemID, err := strconv.ParseInt(work.AwemeItemID, 10, 64)
+				if err != nil || itemID <= 0 {
+					return nil, errors.New("Qianchuan aweme_item_id exceeds the official integer range")
+				}
+				videos = append(videos, map[string]any{"aweme_item_id": itemID, "image_mode": work.Material.ImageMode})
+			}
+			if len(videos) == 0 {
+				return nil, errors.New("overall batch product has no matching works")
+			}
+			uid, err := strconv.ParseInt(creator.AwemeID, 10, 64)
+			if err != nil || uid <= 0 {
+				return nil, errors.New("Qianchuan creator aweme_id exceeds the official integer range")
+			}
+			creatives = append(creatives, map[string]any{"product_id": product, "aweme_uid": uid, "creative_type": "PROGRAMMATIC_CREATIVE", "video_material": videos})
+		}
+		object["name"] = name
+		object["multi_product_creative_list"] = creatives
+		delete(object, "aweme_id")
+		return json.Marshal(object)
+	}
 	awemeID, err := strconv.ParseInt(creator.AwemeID, 10, 64)
 	if err != nil || awemeID <= 0 {
 		return nil, errors.New("Qianchuan creator aweme_id exceeds the official integer range")

@@ -91,6 +91,7 @@ func prepareBatchSnapshot(request BatchRequest, result BatchResult, now time.Tim
 		if identityErr != nil {
 			return preparedBatchSnapshot{}, false, identityErr
 		}
+		identity.AdlabScene = request.AdlabScene
 		groupID, groupErr := domainqianchuan.GroupID(identity)
 		if groupErr != nil || groupID != resultGroup.GroupID {
 			return preparedBatchSnapshot{}, false, errors.New("Qianchuan preflight group identity is invalid")
@@ -213,7 +214,7 @@ func (snapshot preparedBatchSnapshot) batchRequest(
 		return BatchRequest{}, errors.New("Qianchuan batch preflight has no submit-eligible groups")
 	}
 	return BatchRequest{
-		AdvertiserID: snapshot.AdvertiserID, AuthAccountID: strings.TrimSpace(authAccountID),
+		AdvertiserID: snapshot.AdvertiserID, AdlabScene: snapshot.scene(), AuthAccountID: strings.TrimSpace(authAccountID),
 		Submit: true, BusinessDate: snapshot.BusinessDate,
 		TemplateID: template.TemplateID, TemplateName: template.TemplateName,
 		ProductName: template.ProductName, ProductShortName: template.ProductShortName,
@@ -225,6 +226,15 @@ func (snapshot preparedBatchSnapshot) batchRequest(
 		expectedPartialProducts: partialProducts,
 		SelectionPolicy:         snapshot.planSelectionPolicy(),
 	}, nil
+}
+
+func (snapshot preparedBatchSnapshot) scene() string {
+	for _, group := range snapshot.Groups {
+		if group.Identity.AdlabScene != "" {
+			return group.Identity.AdlabScene
+		}
+	}
+	return "UNI_PROJECT"
 }
 
 func (snapshot preparedBatchSnapshot) planSelectionPolicy() string {

@@ -25,6 +25,7 @@ var qianchuanMutationEndpoints = map[portqianchuan.MutationKind]string{
 
 type MutationCommand struct {
 	AdvertiserID       string
+	AdlabScene         string
 	AuthAccountID      string
 	Submit             bool
 	ConfirmDelete      bool
@@ -114,6 +115,31 @@ func (executor MutationExecutor) execute(
 ) MutationResult {
 	result := command.preview()
 	result.Mode, result.Submitted = "submit", true
+	for _, adID := range command.AdIDs {
+		detail, err := executor.Reader.FetchPlanDetail(ctx, portqianchuan.PlanDetailRequest{
+			AdvertiserID: command.AdvertiserID, AccessToken: execution.AccessToken, AdID: adID,
+		})
+		if err != nil {
+			result.DispatchState = domainplans.DispatchNotSent
+			result.FailureCount = len(command.AdIDs)
+			result.ExitCode = 1
+			for index := range result.Rows {
+				result.Rows[index].Status = "failed"
+				result.Rows[index].Error = "plan scene validation failed before mutation dispatch"
+			}
+			return result
+		}
+		if detail.AdID != adID || detail.AdlabScene == "OVERALL_PROJECT" {
+			result.DispatchState = domainplans.DispatchNotSent
+			result.FailureCount = len(command.AdIDs)
+			result.ExitCode = 1
+			for index := range result.Rows {
+				result.Rows[index].Status = "failed"
+				result.Rows[index].Error = "overall plan mutations require verified scene-specific update contracts"
+			}
+			return result
+		}
+	}
 	request := portqianchuan.MutationRequest{
 		AdvertiserID: command.AdvertiserID, AccessToken: execution.AccessToken,
 		Kind: command.Kind, AdIDs: append([]string(nil), command.AdIDs...),
@@ -188,12 +214,22 @@ func (executor MutationExecutor) execute(
 
 func normalizeQianchuanMutation(command MutationCommand) (normalizedMutationCommand, error) {
 	command.AdvertiserID = strings.TrimSpace(command.AdvertiserID)
+	command.AdlabScene = strings.TrimSpace(command.AdlabScene)
 	command.AuthAccountID = strings.TrimSpace(command.AuthAccountID)
 	command.Status = strings.TrimSpace(command.Status)
 	command.Value = strings.TrimSpace(command.Value)
 	command.DeepExternalAction = strings.TrimSpace(command.DeepExternalAction)
 	if !validPositiveID(command.AdvertiserID) {
 		return normalizedMutationCommand{}, errors.New("advertiser_id must be a valid positive decimal ID")
+	}
+	if command.AdlabScene == "" {
+		command.AdlabScene = "UNI_PROJECT"
+	}
+	if command.AdlabScene != "UNI_PROJECT" && command.AdlabScene != "OVERALL_PROJECT" {
+		return normalizedMutationCommand{}, errors.New("adlab_scene must be UNI_PROJECT or OVERALL_PROJECT")
+	}
+	if command.AdlabScene == "OVERALL_PROJECT" {
+		return normalizedMutationCommand{}, errors.New("overall plan mutations require verified scene-specific update contracts")
 	}
 	endpoint, ok := qianchuanMutationEndpoints[command.Kind]
 	if !ok {

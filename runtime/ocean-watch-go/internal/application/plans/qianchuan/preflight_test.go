@@ -57,8 +57,8 @@ func TestGetBatchPreflightReturnsStableSanitizedSummary(t *testing.T) {
 		summary.EligibleWorks != 2 || summary.SkippedWorks != 1 ||
 		!reflect.DeepEqual(summary.ProductIDs, []string{batchProductID, "5000000000000002"}) ||
 		!reflect.DeepEqual(summary.Decisions, []BatchPreflightDecision{
-			{GroupID: firstGroupID, CreatorID: "4000000000000001", Action: "would_create"},
 			{GroupID: secondGroupID, CreatorID: "4000000000000002", Action: "would_append", ExistingPlanID: "2000000000000002"},
+			{GroupID: firstGroupID, CreatorID: "4000000000000001", Action: "would_create"},
 		}) {
 		t.Fatalf("unexpected preflight summary: %#v token_calls=%d", summary, tokens.calls)
 	}
@@ -298,7 +298,7 @@ func TestV2SnapshotDigestsAreStable(t *testing.T) {
 		ProductName: "fixture", ProductShortName: "fixture", PlanNameTemplate: "{creator_name}",
 		TemplatePayload: batchTemplatePayload(),
 	})
-	if templateDigest != "91acf86c01b886d5e15a0e2aab15742805fcffe38f502e1c1865cdad8a747503" {
+	if templateDigest != "077b9ec9a7f3e88e4d7326008a4900918a6567bef9e1885a331931b65f35d7cf" {
 		t.Fatalf("template digest changed: %s", templateDigest)
 	}
 	identity := testGroupIdentity(t, "fixture-template", work)
@@ -306,11 +306,11 @@ func TestV2SnapshotDigestsAreStable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if groupID != "qcg_77df7b7adf667b5f19f085fec206d5dab80acd9d5bb0838c13b1aab5ea0259fa" {
+	if groupID != "qcg_ea5f7c8dbe2cd6ca5c3d0d7e669b4a264fe997c81f0c3b7e98b2f055e737fddc" {
 		t.Fatalf("group id changed: %s", groupID)
 	}
 	bindingDigest := testBindingDigest(t, "fixture-template", work, groupID, "2026-08-16", batchPlanID)
-	if bindingDigest != "53cd026d7e2de5e6621d5cf0c12ecaa61be4719c2b6a93de7310abde9f502352" {
+	if bindingDigest != "1f4021ece481aedfc8288f3823de419f0aae97dfb27d9d8b5052fef6414696bb" {
 		t.Fatalf("binding digest changed: %s", bindingDigest)
 	}
 	digest, err := batchInputDigest(map[string]PreparedGroup{groupID: {

@@ -55,13 +55,14 @@ type OperationItemView struct {
 }
 
 type operationWrite struct {
-	ItemID   string          `json:"item_id"`
-	GroupID  string          `json:"group_id"`
-	Action   string          `json:"action"`
-	TargetID string          `json:"target_id"`
-	PlanName string          `json:"plan_name"`
-	ItemIDs  []string        `json:"item_ids"`
-	Payload  json.RawMessage `json:"payload"`
+	ItemID     string          `json:"item_id"`
+	GroupID    string          `json:"group_id"`
+	Action     string          `json:"action"`
+	AdlabScene string          `json:"adlab_scene,omitempty"`
+	TargetID   string          `json:"target_id"`
+	PlanName   string          `json:"plan_name"`
+	ItemIDs    []string        `json:"item_ids"`
+	Payload    json.RawMessage `json:"payload"`
 }
 
 type operationPayload struct {
@@ -302,7 +303,7 @@ func (s OperationService) preview(ctx context.Context, p preparedBatchSnapshot, 
 			action := "append"
 			target := group.AdID
 			name := group.PlanName
-			if w.Endpoint == CreateEndpoint {
+			if w.Endpoint == CreateEndpoint || w.Endpoint == OverallVideoCreateEndpoint {
 				action = "create"
 				target = "new"
 				identity := sha256.Sum256([]byte(id + "\x00" + group.GroupID))
@@ -324,7 +325,7 @@ func (s OperationService) preview(ctx context.Context, p preparedBatchSnapshot, 
 				return nil, err
 			}
 			actualIDs = append(actualIDs, w.ItemIDs...)
-			writes = append(writes, operationWrite{ItemID: fmt.Sprintf("%s_%d", group.GroupID, index), GroupID: group.GroupID, Action: action, TargetID: target, PlanName: name, ItemIDs: sortedUniqueStrings(w.ItemIDs), Payload: payload})
+			writes = append(writes, operationWrite{ItemID: fmt.Sprintf("%s_%d", group.GroupID, index), GroupID: group.GroupID, Action: action, AdlabScene: expected.Identity.AdlabScene, TargetID: target, PlanName: name, ItemIDs: sortedUniqueStrings(w.ItemIDs), Payload: payload})
 		}
 		if !sameStringSet(actualIDs, expected.ExpectedWriteItemIDs) {
 			return nil, ErrOperationChanged
@@ -492,7 +493,7 @@ func (s OperationService) Execute(ctx context.Context, ref OperationReference, a
 				}
 				receipt := e.Dispatcher.Dispatch(writeContext, e.Capability, attempt.DispatchKey, func(call context.Context) (any, error) {
 					if w.Action == "create" {
-						return s.Commands.Batch.Writer.CreatePlan(call, port.CreatePlanRequest{AdvertiserID: snapshot.SubjectID, AccessToken: e.AccessToken, Payload: w.Payload})
+						return s.Commands.Batch.Writer.CreatePlan(call, port.CreatePlanRequest{AdvertiserID: snapshot.SubjectID, AdlabScene: w.AdlabScene, AccessToken: e.AccessToken, Payload: w.Payload})
 					}
 					return s.Commands.Batch.Writer.AddMaterials(call, port.MaterialWriteRequest{AdvertiserID: snapshot.SubjectID, AccessToken: e.AccessToken, AdID: w.TargetID, Payload: w.Payload})
 				})

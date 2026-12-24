@@ -202,7 +202,7 @@ func testQianchuanMutationReadback(t *testing.T) {
 		roi.Rows[0].Observed != "1.75" || roi.Rows[1].Observed != "1.75" {
 		t.Fatalf("unknown ROI mutation was not reconciled: %#v", roi)
 	}
-	if writer.callCount() != 3 || reader.detailCallCount() != 5 {
+	if writer.callCount() != 3 || reader.detailCallCount() != 10 {
 		t.Fatalf("mutation writes or per-row readbacks changed: writes=%d reads=%d", writer.callCount(), reader.detailCallCount())
 	}
 }

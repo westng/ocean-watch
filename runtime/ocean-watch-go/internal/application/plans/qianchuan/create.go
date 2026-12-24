@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	sharedplans "github.com/westng/ocean-watch/runtime/ocean-watch-go/internal/application/plans"
@@ -17,8 +18,11 @@ import (
 )
 
 const CreateEndpoint = "/v1.0/qianchuan/uni_aweme/ad/create/"
+const OverallVideoCreateEndpoint = "/v1.0/qianchuan/overall_video/create/"
+const OverallLiveCreateEndpoint = "/v1.0/qianchuan/overall_live/create/"
 
 type CreateRequest struct {
+	AdlabScene    string
 	AdvertiserID  string
 	AuthAccountID string
 	Submit        bool
@@ -42,7 +46,7 @@ type CreateResult struct {
 }
 
 type CreatePayloadValidator interface {
-	ValidateCreatePlan(string, json.RawMessage) error
+	ValidateCreatePlan(portqianchuan.CreatePlanRequest) error
 }
 
 type CreateExecutor struct {
@@ -55,6 +59,7 @@ type normalizedCreateRequest struct {
 	CreateRequest
 	payloadObject map[string]any
 	goal          string
+	scene         string
 	planName      string
 	awemeID       string
 	productIDs    []string
@@ -85,7 +90,10 @@ func (executor CreateExecutor) Execute(
 				return errors.New("Qianchuan plan writer is required")
 			}
 			if validator, ok := executor.Writer.(CreatePayloadValidator); ok {
-				return validator.ValidateCreatePlan(normalized.AdvertiserID, normalized.Payload)
+				return validator.ValidateCreatePlan(portqianchuan.CreatePlanRequest{
+					AdvertiserID: normalized.AdvertiserID, AdlabScene: normalized.scene,
+					Payload: normalized.Payload,
+				})
 			}
 			return nil
 		},
@@ -118,7 +126,8 @@ func (executor CreateExecutor) execute(
 		func(ctx context.Context) (any, error) {
 			return executor.Writer.CreatePlan(ctx, portqianchuan.CreatePlanRequest{
 				AdvertiserID: request.AdvertiserID, AccessToken: execution.AccessToken,
-				Payload: append(json.RawMessage(nil), request.Payload...),
+				AdlabScene: request.scene,
+				Payload:    append(json.RawMessage(nil), request.Payload...),
 			})
 		},
 	)
@@ -188,6 +197,21 @@ func normalizeCreateRequest(request CreateRequest) (normalizedCreateRequest, err
 	if err != nil {
 		return normalizedCreateRequest{}, err
 	}
+	scene := strings.TrimSpace(request.AdlabScene)
+	if payloadScene, ok := object["adlab_scene"].(string); ok {
+		payloadScene = strings.TrimSpace(payloadScene)
+		if scene != "" && scene != payloadScene {
+			return normalizedCreateRequest{}, errors.New("adlab_scene conflicts with the create request")
+		}
+		scene = payloadScene
+	}
+	if scene == "" {
+		scene = "UNI_PROJECT"
+	}
+	if scene != "UNI_PROJECT" && scene != "OVERALL_PROJECT" {
+		return normalizedCreateRequest{}, errors.New("adlab_scene must be UNI_PROJECT or OVERALL_PROJECT")
+	}
+	delete(object, "adlab_scene")
 	if err := normalizeCreatePayloadIDs(object); err != nil {
 		return normalizedCreateRequest{}, err
 	}
@@ -233,12 +257,70 @@ func normalizeCreateRequest(request CreateRequest) (normalizedCreateRequest, err
 			return normalizedCreateRequest{}, errors.New("Qianchuan live payload does not support name")
 		}
 	}
+	if scene == "OVERALL_PROJECT" {
+		if delivery["smart_bid_type"] != "SMART_BID_CUSTOM" || delivery["roi2_goal"] == nil {
+			return normalizedCreateRequest{}, errors.New("overall plans require custom smart bidding and roi2_goal")
+		}
+		if goal == "LIVE_PROM_GOODS" {
+			return normalizedCreateRequest{}, errors.New("live overall plans require a dedicated template and verified creator identity")
+		}
+		if object["name"] == nil {
+			return normalizedCreateRequest{}, errors.New("overall video plans require a name")
+		}
+		if object["creative_setting"] != nil || object["programmatic_creative_media_list"] != nil || object["product_channel_info"] != nil {
+			return normalizedCreateRequest{}, errors.New("overall video create does not accept these creative fields")
+		}
+		creatives, ok := object["multi_product_creative_list"].([]any)
+		if !ok || len(creatives) == 0 {
+			return normalizedCreateRequest{}, errors.New("overall video create requires product creatives")
+		}
+		creativeProducts := make([]string, 0, len(creatives))
+		for _, value := range creatives {
+			creative, ok := value.(map[string]any)
+			if !ok {
+				return normalizedCreateRequest{}, errors.New("overall product creative must be an object")
+			}
+			if creative["aweme_uid"] == nil && validPositiveID(awemeID) {
+				creative["aweme_uid"] = json.Number(awemeID)
+			}
+			uid := payloadID(creative["aweme_uid"])
+			if uid == "0" {
+				uid = ""
+				delete(creative, "aweme_uid")
+			}
+			if uid != "" && !validPositiveID(uid) {
+				return normalizedCreateRequest{}, errors.New("overall product creative has an invalid aweme_uid")
+			}
+			if awemeID != "" && uid != awemeID {
+				return normalizedCreateRequest{}, errors.New("overall product creatives must match one creator")
+			}
+			if awemeID == "" && uid != "" {
+				awemeID = uid
+			}
+			productID := payloadID(creative["product_id"])
+			if err := normalizePayloadID(creative, "product_id", "multi_product_creative_list.product_id", true); err != nil {
+				return normalizedCreateRequest{}, err
+			}
+			if !slices.Contains(productIDs, productID) {
+				return normalizedCreateRequest{}, errors.New("overall product creative is outside product_ids")
+			}
+			creativeProducts = append(creativeProducts, productID)
+		}
+		if !sameStringSet(productIDs, creativeProducts) {
+			return normalizedCreateRequest{}, errors.New("overall product creatives must cover every product exactly once")
+		}
+		delete(object, "aweme_id")
+		if awemeID != "" && !sameOptionalCreator(creativeUIDs(creatives), awemeID) {
+			return normalizedCreateRequest{}, errors.New("overall product creatives have inconsistent creator identities")
+		}
+	}
 	normalizedPayload, err := json.Marshal(object)
 	if err != nil {
 		return normalizedCreateRequest{}, errors.New("Qianchuan plan payload could not be normalized")
 	}
 	request.Payload = normalizedPayload
-	digest := sha256.Sum256(normalizedPayload)
+	digestInput := append([]byte(scene+"\x00"), normalizedPayload...)
+	digest := sha256.Sum256(digestInput)
 	operationKey := request.OperationKey
 	if operationKey == "" {
 		operationKey = "qianchuan-plan-" + hex.EncodeToString(digest[:16])
@@ -246,10 +328,33 @@ func normalizeCreateRequest(request CreateRequest) (normalizedCreateRequest, err
 		return normalizedCreateRequest{}, errors.New("Qianchuan create operation key is invalid")
 	}
 	return normalizedCreateRequest{
-		CreateRequest: request, payloadObject: object, goal: goal, planName: name,
+		CreateRequest: request, scene: scene, payloadObject: object, goal: goal, planName: name,
 		awemeID: awemeID, productIDs: productIDs,
 		operationKey: operationKey,
 	}, nil
+}
+
+func creativeUIDs(creatives []any) []string {
+	ids := make([]string, 0, len(creatives))
+	for _, value := range creatives {
+		creative, ok := value.(map[string]any)
+		if ok && creative["aweme_uid"] != nil {
+			ids = append(ids, payloadID(creative["aweme_uid"]))
+		}
+	}
+	return ids
+}
+
+func sameOptionalCreator(ids []string, creatorID string) bool {
+	if len(ids) == 0 {
+		return true
+	}
+	for _, id := range ids {
+		if id != creatorID {
+			return false
+		}
+	}
+	return true
 }
 
 func normalizeCreatePayloadIDs(object map[string]any) error {
@@ -380,7 +485,7 @@ func decodeCreatePayload(payload json.RawMessage) (map[string]any, error) {
 		return nil, errors.New("Qianchuan plan payload contains trailing JSON")
 	}
 	allowed := map[string]struct{}{
-		"advertiser_id": {}, "name": {}, "aweme_id": {}, "marketing_goal": {},
+		"adlab_scene": {}, "advertiser_id": {}, "name": {}, "aweme_id": {}, "marketing_goal": {},
 		"product_ids": {}, "product_channel_info": {}, "delivery_setting": {},
 		"creative_setting": {}, "programmatic_creative_media_list": {},
 		"multi_product_creative_list": {},
@@ -516,9 +621,19 @@ func weightedLength(value string) int {
 
 func (request normalizedCreateRequest) preview() CreateResult {
 	return CreateResult{
-		Mode: "dry_run", Status: "ready", Endpoint: CreateEndpoint,
+		Mode: "dry_run", Status: "ready", Endpoint: createEndpoint(request.scene, request.goal),
 		AdvertiserID: request.AdvertiserID, Payload: cloneMap(request.payloadObject),
 	}
+}
+
+func createEndpoint(scene, goal string) string {
+	if scene != "OVERALL_PROJECT" {
+		return CreateEndpoint
+	}
+	if goal == "LIVE_PROM_GOODS" {
+		return OverallLiveCreateEndpoint
+	}
+	return OverallVideoCreateEndpoint
 }
 
 func cloneMap(source map[string]any) map[string]any {

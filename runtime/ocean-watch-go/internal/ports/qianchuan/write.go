@@ -6,6 +6,7 @@ import (
 )
 
 type CreatePlanRequest struct {
+	AdlabScene   string
 	AdvertiserID string
 	AccessToken  string
 	Payload      json.RawMessage

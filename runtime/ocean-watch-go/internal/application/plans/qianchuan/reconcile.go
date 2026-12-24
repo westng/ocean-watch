@@ -57,6 +57,7 @@ type CurrentPlanInventory struct {
 }
 
 type ExistingPlan struct {
+	AdlabScene string   `json:"adlab_scene,omitempty"`
 	AdID       string   `json:"ad_id"`
 	Name       string   `json:"name,omitempty"`
 	Status     string   `json:"status,omitempty"`
@@ -232,6 +233,9 @@ func (reconciler CurrentDayReconciler) FindCurrentPlans(
 			if detail.AdID != candidate.plan.AdID {
 				return CurrentPlanResult{}, errors.New("Qianchuan plan detail returned a mismatched ad_id")
 			}
+			if detail.AdlabScene != "" && candidate.plan.AdlabScene != "" && detail.AdlabScene != candidate.plan.AdlabScene {
+				return CurrentPlanResult{}, planInventoryError("scene_conflict", errors.New("plan detail scene differs from inventory"))
+			}
 			if isDeletedPlan(detail.Status, detail.OptStatus) {
 				continue
 			}
@@ -259,7 +263,7 @@ func (reconciler CurrentDayReconciler) FindCurrentPlans(
 					continue
 				}
 				rawMatches[target.key] = append(rawMatches[target.key], ExistingPlan{
-					AdID: detail.AdID, Name: detail.Name, Status: detail.Status,
+					AdlabScene: candidate.plan.AdlabScene, AdID: detail.AdID, Name: detail.Name, Status: detail.Status,
 					OptStatus: detail.OptStatus, AwemeID: detail.AwemeID,
 					ProductIDs: products,
 				})
@@ -438,13 +442,33 @@ func (reconciler CurrentDayReconciler) ScanCurrentPlans(
 		}
 		day = now.In(location).Format("2006-01-02")
 	}
-	key := fmt.Sprintf("plan-inventory\x00%s\x00%s\x00ALL\x00VIDEO_PROM_GOODS\x00UNI_PROJECT\x00%d", request.AdvertiserID, day, reconciler.MaxPages)
+	key := fmt.Sprintf("plan-inventory\x00%s\x00%s\x00ALL\x00VIDEO_PROM_GOODS\x00OVERALL_PROJECT+UNI_PROJECT\x00%d", request.AdvertiserID, day, reconciler.MaxPages)
 	return runReadOnce(ctx, request.ReadPool, key, func(ctx context.Context) (CurrentPlanInventory, error) {
-		return reconciler.scanCurrentPlans(ctx, request, day)
+		// A missing plan is actionable only after both scene inventories are complete.
+		combined := CurrentPlanInventory{}
+		seen := map[string]bool{}
+		for _, scene := range []string{"OVERALL_PROJECT", "UNI_PROJECT"} {
+			inventory, err := reconciler.scanCurrentPlans(ctx, request, day, scene)
+			if err != nil {
+				return CurrentPlanInventory{}, fmt.Errorf("%s: %w", scene, err)
+			}
+			combined.StartTime, combined.EndTime = inventory.StartTime, inventory.EndTime
+			combined.PageCount += inventory.PageCount
+			combined.RequestIDs = append(combined.RequestIDs, inventory.RequestIDs...)
+			for _, plan := range inventory.Plans {
+				if seen[plan.AdID] || (plan.AdlabScene != "" && plan.AdlabScene != scene) {
+					return CurrentPlanInventory{}, planInventoryError("scene_conflict", errors.New("plan changed scenes during inventory scan"))
+				}
+				seen[plan.AdID] = true
+				plan.AdlabScene = scene
+				combined.Plans = append(combined.Plans, plan)
+			}
+		}
+		return combined, nil
 	})
 }
 
-func (reconciler CurrentDayReconciler) scanCurrentPlans(ctx context.Context, request CurrentPlanScanRequest, day string) (CurrentPlanInventory, error) {
+func (reconciler CurrentDayReconciler) scanCurrentPlans(ctx context.Context, request CurrentPlanScanRequest, day, scene string) (CurrentPlanInventory, error) {
 	startTime, endTime := day+" 00:00:00", day+" 23:59:59"
 	maxPages := reconciler.MaxPages
 	if maxPages == 0 {
@@ -455,7 +479,7 @@ func (reconciler CurrentDayReconciler) scanCurrentPlans(ctx context.Context, req
 			return reconciler.Reader.FetchPlans(ctx, portqianchuan.PlanPageRequest{
 				AdvertiserID: request.AdvertiserID, AccessToken: request.AccessToken,
 				StartTime: startTime, EndTime: endTime, Status: "ALL",
-				MarketingGoal: "VIDEO_PROM_GOODS", AdlabScene: "UNI_PROJECT",
+				MarketingGoal: "VIDEO_PROM_GOODS", AdlabScene: scene,
 				NeedCompensateInfo: true, Page: page, PageSize: CurrentPlanPageSize,
 			})
 		})
@@ -612,7 +636,7 @@ func selectListCandidates(
 			if target.PlanName != "" && plan.Name != "" && plan.Name != target.PlanName {
 				continue
 			}
-			if planHasCreatorAlias(plan.Creators, target.aliases) {
+			if plan.AdlabScene == "OVERALL_PROJECT" || planHasCreatorAlias(plan.Creators, target.aliases) {
 				candidateTargets = append(candidateTargets, target)
 			}
 		}
@@ -631,7 +655,7 @@ func selectIdentityCandidates(plans []domainqianchuan.Plan, targets []normalized
 	for _, plan := range plans {
 		if isDeletedPlan(plan.Status, plan.OptStatus) ||
 			(plan.MarketingGoal != "" && plan.MarketingGoal != "VIDEO_PROM_GOODS") ||
-			(plan.AdlabScene != "" && plan.AdlabScene != "UNI_PROJECT") {
+			(plan.AdlabScene != "" && plan.AdlabScene != "UNI_PROJECT" && plan.AdlabScene != "OVERALL_PROJECT") {
 			continue
 		}
 		candidateTargets := []normalizedCreatorTarget{}

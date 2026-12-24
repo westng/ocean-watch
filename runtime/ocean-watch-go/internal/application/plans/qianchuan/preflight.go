@@ -157,6 +157,7 @@ func batchTemplateDigest(request BatchRequest) string {
 		TemplateID       string          `json:"template_id"`
 		TemplateName     string          `json:"template_name"`
 		AdvertiserID     string          `json:"advertiser_id"`
+		AdlabScene       string          `json:"adlab_scene"`
 		ProductName      string          `json:"product_name"`
 		ProductShortName string          `json:"product_short_name"`
 		PlanNameTemplate string          `json:"plan_name_template"`
@@ -164,6 +165,7 @@ func batchTemplateDigest(request BatchRequest) string {
 	}{
 		TemplateID: request.TemplateID, TemplateName: request.TemplateName,
 		AdvertiserID: request.AdvertiserID, ProductName: request.ProductName,
+		AdlabScene:       request.AdlabScene,
 		ProductShortName: request.ProductShortName, PlanNameTemplate: request.PlanNameTemplate,
 		TemplatePayload: canonicalPayload,
 	})

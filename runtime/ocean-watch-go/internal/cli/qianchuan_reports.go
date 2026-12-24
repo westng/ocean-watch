@@ -92,6 +92,9 @@ func parseQianchuanReportOptions(
 		adlabScene: "OVERALL_PROJECT",
 		dimension:  "TIME_GRANULARITY_DAILY",
 	}
+	if action == "plans" {
+		options.adlabScene = "UNI_PROJECT"
+	}
 	flags := flag.NewFlagSet("qc-reports "+action, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&options.configPath, "config", "", "")
@@ -332,7 +335,7 @@ func RunQianchuanReport(
 	switch action {
 	case "plans":
 		result, err = service.PlanReport(ctx, applicationreports.PlanQuery{
-			CredentialScope: scope, StartDate: options.startDate, EndDate: options.endDate,
+			CredentialScope: scope, AdlabScene: options.adlabScene, StartDate: options.startDate, EndDate: options.endDate,
 			Top: options.top, Status: options.status,
 		})
 	case "materials":

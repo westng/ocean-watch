@@ -38,6 +38,7 @@ type reconciliationCall struct {
 type reconciliationTransport struct {
 	calls           []reconciliationCall
 	pageTwoAttempts int
+	overallPlans    bool
 }
 
 func (transport *reconciliationTransport) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -46,6 +47,10 @@ func (transport *reconciliationTransport) RoundTrip(request *http.Request) (*htt
 	body := `{"code":40400,"message":"unexpected synthetic route"}`
 	switch call.Path {
 	case "/open_api/v1.0/qianchuan/uni_promotion/list/":
+		if call.Query.Get("adlab_scene") == "OVERALL_PROJECT" && !transport.overallPlans {
+			body = `{"code":0,"request_id":"overall","data":{"ad_list":[],"page_info":{"page":1,"page_size":100,"total_page":1,"total_num":0}}}`
+			break
+		}
 		page, _ := strconv.Atoi(call.Query.Get("page"))
 		if page == 2 && transport.pageTwoAttempts < 2 {
 			transport.pageTwoAttempts++
@@ -100,7 +105,7 @@ func TestCurrentDayPlanReconciliation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.StartTime != "2026-07-26 00:00:00" || result.EndTime != "2026-07-26 23:59:59" || result.PageCount != 3 {
+	if result.StartTime != "2026-07-26 00:00:00" || result.EndTime != "2026-07-26 23:59:59" || result.PageCount != 4 {
 		t.Fatalf("current-day window changed: %#v", result)
 	}
 	matches := result.Matches[fixtureAwemeID]
@@ -116,7 +121,7 @@ func TestCurrentDayPlanReconciliation(t *testing.T) {
 			if call.Query.Get("start_time") != "2026-07-26 00:00:00" ||
 				call.Query.Get("end_time") != "2026-07-26 23:59:59" ||
 				call.Query.Get("marketing_goal") != "VIDEO_PROM_GOODS" ||
-				call.Query.Get("adlab_scene") != "UNI_PROJECT" ||
+				(call.Query.Get("adlab_scene") != "UNI_PROJECT" && call.Query.Get("adlab_scene") != "OVERALL_PROJECT") ||
 				call.Query.Get("page_size") != "100" {
 				t.Fatalf("current-day list parameters changed: %#v", call.Query)
 			}
@@ -126,7 +131,7 @@ func TestCurrentDayPlanReconciliation(t *testing.T) {
 			detailIDs = append(detailIDs, call.Query.Get("ad_id"))
 		}
 	}
-	if !reflect.DeepEqual(pageSequence, []int{1, 2, 2, 2, 3}) {
+	if !reflect.DeepEqual(pageSequence, []int{1, 1, 2, 2, 2, 3}) {
 		t.Fatalf("current-day page sequence = %v", pageSequence)
 	}
 	if !reflect.DeepEqual(detailIDs, []string{

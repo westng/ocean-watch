@@ -17,11 +17,11 @@ func TestPlanGroupIdentityCanonicalGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	canonical, err := CanonicalPlanGroupIdentity(identity)
-	if err != nil || string(canonical) != `{"advertiser_id":"1000000000000001","template_id":"qcpt_test","creator_id":"4000000000000001","product_ids":["8000000000000001","8000000000000002"],"plan_type":"随手po","business":"刘岛"}` {
+	if err != nil || string(canonical) != `{"advertiser_id":"1000000000000001","template_id":"qcpt_test","creator_id":"4000000000000001","product_ids":["8000000000000001","8000000000000002"],"plan_type":"随手po","business":"刘岛","adlab_scene":"UNI_PROJECT"}` {
 		t.Fatalf("canonical=%s err=%v", canonical, err)
 	}
 	groupID, err := GroupID(identity)
-	if err != nil || groupID != "qcg_90d6380dc1b4f2c066a99d081cd5488094630ab6abc3a689708f04837c8d6be8" {
+	if err != nil || groupID != "qcg_63c7223ca3fd73975019d721c7f4c421ee6f16a459d21241509f82bf3f8d2b47" {
 		t.Fatalf("group_id=%s err=%v", groupID, err)
 	}
 }

@@ -843,3 +843,33 @@ func batchVerifiedWorks(count int) []VerifiedWork {
 func batchWorkID(index int) string {
 	return fmt.Sprintf("600000000000%04d", index)
 }
+
+func TestOverallBatchCreateBuildsSceneSpecificVideoPayload(t *testing.T) {
+	request := BatchRequest{
+		AdvertiserID: batchAdvertiserID, AdlabScene: "OVERALL_PROJECT",
+		TemplateID: "overall-template", TemplateName: "overall", ProductName: "fixture",
+		TemplatePayload: json.RawMessage(`{"adlab_scene":"OVERALL_PROJECT","advertiser_id":1000000000000001,"marketing_goal":"VIDEO_PROM_GOODS","product_ids":[5000000000000001],"delivery_setting":{"smart_bid_type":"SMART_BID_CUSTOM","roi2_goal":1.75,"budget":5000,"video_schedule_type":"SCHEDULE_FROM_NOW"}}`),
+		Works:           batchVerifiedWorks(2),
+	}
+	normalized, err := normalizeBatchRequest(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := buildBatchCreatePayload(normalized, normalized.Works[0].Creator, "overall-fixture", []string{batchProductID}, normalized.Works)
+	if err != nil {
+		t.Fatal(err)
+	}
+	create, err := normalizeCreateRequest(CreateRequest{AdlabScene: "OVERALL_PROJECT", AdvertiserID: batchAdvertiserID, Payload: payload})
+	if err != nil {
+		t.Fatal(err)
+	}
+	creatives, ok := create.payloadObject["multi_product_creative_list"].([]any)
+	if !ok || len(creatives) != 1 {
+		t.Fatalf("overall creatives = %#v", create.payloadObject["multi_product_creative_list"])
+	}
+	creative := creatives[0].(map[string]any)
+	videos := creative["video_material"].([]any)
+	if payloadID(creative["product_id"]) != batchProductID || payloadID(creative["aweme_uid"]) != batchCreatorID || len(videos) != 2 {
+		t.Fatalf("overall creative payload = %#v", creative)
+	}
+}

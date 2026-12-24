@@ -158,11 +158,12 @@ type MaterialResult struct {
 
 type PlanQuery struct {
 	CredentialScope
-	StartDate string
-	EndDate   string
-	Top       int
-	Status    string
-	MaxPages  int
+	AdlabScene string
+	StartDate  string
+	EndDate    string
+	Top        int
+	Status     string
+	MaxPages   int
 }
 
 type PlanScope struct {
@@ -336,7 +337,7 @@ func (service Service) PlanReport(ctx context.Context, query PlanQuery) (PlanRes
 				result, fetchErr := service.Reader.FetchPlanMetadataPage(ctx, portreports.PlanMetadataPageRequest{
 					AdvertiserID: query.AdvertiserID, AccessToken: lease.AccessToken,
 					StartTime: startTime, EndTime: endTime, Status: "ALL",
-					MarketingGoal: "VIDEO_PROM_GOODS", AdlabScene: "UNI_PROJECT",
+					MarketingGoal: "VIDEO_PROM_GOODS", AdlabScene: query.AdlabScene,
 					NeedCompensateInfo: true, Page: page, PageSize: DefaultPageSize,
 				})
 				if fetchErr != nil {
@@ -395,7 +396,7 @@ func (service Service) PlanReport(ctx context.Context, query PlanQuery) (PlanRes
 	return PlanResult{
 		OK: true, Channel: "qianchuan", Transport: "official_sdk_rest",
 		AdvertiserID: query.AdvertiserID, DateRange: DateRange{query.StartDate, query.EndDate},
-		Scope:        PlanScope{MarketingGoal: "VIDEO_PROM_GOODS", AdlabScene: "UNI_PROJECT", Status: query.Status},
+		Scope:        PlanScope{MarketingGoal: "VIDEO_PROM_GOODS", AdlabScene: query.AdlabScene, Status: query.Status},
 		Presentation: presentation, Summary: summary, Rows: displayed,
 		DisplayedCount: len(displayed), TotalRowCount: len(allRows), Truncated: false,
 		PageCount:  PlanPageCount{PlanMetadata: metadataPageCount, ReportData: metricPageCount},
@@ -474,6 +475,13 @@ func (service Service) normalizePlanQuery(query PlanQuery) (PlanQuery, error) {
 		return PlanQuery{}, errors.New("top must be zero or a positive integer")
 	}
 	query.Status = defaultString(strings.TrimSpace(query.Status), "ALL")
+	query.AdlabScene = defaultString(strings.TrimSpace(query.AdlabScene), "UNI_PROJECT")
+	if query.AdlabScene != "OVERALL_PROJECT" && query.AdlabScene != "UNI_PROJECT" {
+		return PlanQuery{}, errors.New("adlab_scene must be OVERALL_PROJECT or UNI_PROJECT")
+	}
+	if query.AdlabScene == "OVERALL_PROJECT" {
+		return PlanQuery{}, errors.New("the legacy plan report endpoint does not support OVERALL_PROJECT; use a unified report query")
+	}
 	if query.MaxPages == 0 {
 		query.MaxPages = MaxAllowedPages
 	}

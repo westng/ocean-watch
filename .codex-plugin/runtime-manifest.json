@@ -46,10 +46,10 @@
     "skills/xt-plan-monitor/run.cmd": "39e7e297b6afd4f81a43fdedcdff4b8124d7afdc3a3f44ef264bde789f52608c"
   },
   "sha256": {
-    "ocean-watch_darwin_amd64": "c9bcb1fc8d48ba456f68fb3807e3087d4c41293a93f9be50f9d72e3edd1d8c21",
-    "ocean-watch_darwin_arm64": "17e5d1cd284ece542ca3773c3f6e10fca3e9036273ea0a8928ab9ede2efaab47",
-    "ocean-watch_linux_amd64": "15aa8c73d8d183b1ab6a9143aa60613ea105844535f9e6b26fead0f6116a6db7",
-    "ocean-watch_linux_arm64": "18843583a16609375da80d5c3ac25862c28d4349e34eac6b103ae9010d46ae42",
-    "ocean-watch_windows_amd64.exe": "164b81048270cc47f4c5881e1a73d53880ae54dc5744ec62ef8114a4980ba44d"
+    "ocean-watch_darwin_amd64": "503d2a3c103e0c56647888dcd6461065d8b366ee3ba08dc679ff641061e6b8db",
+    "ocean-watch_darwin_arm64": "e929197b9fb1ee1decfbd74700227645a6608bf6c6a60975748854315d6070c3",
+    "ocean-watch_linux_amd64": "4b9c9565a89e87e42b223c2b8519cad0c01a87fe12a4c88c537c2e6b278b4503",
+    "ocean-watch_linux_arm64": "c0e0bc057442f9b65ef9a4da3b88aaff1cce5f81153b57ee73fb8598f7618ab3",
+    "ocean-watch_windows_amd64.exe": "9d8f79275d72601fb75632749f2a114d5a7e36445ddd5eb1e2953ea5bb0276fe"
   }
 }

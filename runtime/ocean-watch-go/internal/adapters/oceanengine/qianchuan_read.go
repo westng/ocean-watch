@@ -59,7 +59,12 @@ func (adapter QianchuanReadAdapter) FetchProducts(
 				OrderField(models.QianchuanUniPromotionProductGetV10OrderField(request.OrderField)).
 				OrderType(models.QianchuanUniPromotionProductGetV10OrderType(request.OrderType)).
 				Page(page).PageSize(pageSize)
-			if request.AwemeID != "" {
+			if request.OverallMarketing {
+				builder = builder.IsOverallMarketing(true)
+			}
+			if request.OverallMarketing && request.AwemeID == "0" {
+				builder = builder.AwemeId(0)
+			} else if request.AwemeID != "" {
 				awemeID, parseErr := parsePositiveID(request.AwemeID, "aweme_id")
 				if parseErr != nil {
 					return nil, parseErr
@@ -140,6 +145,9 @@ func (adapter QianchuanReadAdapter) FetchPlans(
 		row, mapErr := mapQianchuanPlan(item)
 		if mapErr != nil {
 			return domainqianchuan.PlanPage{}, mapErr
+		}
+		if row.AdlabScene == "" {
+			row.AdlabScene = request.AdlabScene
 		}
 		rows = append(rows, row)
 	}
@@ -488,6 +496,44 @@ func mapQianchuanPlanDetail(item *models.QianchuanUniPromotionAdDetailV10Respons
 		creators = append(creators, domainqianchuan.Creator{AwemeID: optionalID(room.AnchorId),
 			Name: stringValue(room.AnchorName), Avatar: stringValue(room.AnchorAvatar)})
 	}
+	scene := ""
+	if item.AdlabScene != nil {
+		switch *item.AdlabScene {
+		case 0:
+			scene = "UNI_PROJECT"
+		case 1:
+			scene = "OVERALL_PROJECT"
+		default:
+			return domainqianchuan.PlanDetail{}, errors.New("unsupported Qianchuan plan scene")
+		}
+	}
+	awemeID := optionalID(item.AwemeId)
+	if scene == "OVERALL_PROJECT" || len(item.AwemeInfos) > 0 {
+		ids := map[string]bool{}
+		if awemeID != "" {
+			ids[awemeID] = true
+		}
+		for _, account := range item.AwemeInfos {
+			if account == nil || account.AwemeUid == nil || *account.AwemeUid <= 0 {
+				return domainqianchuan.PlanDetail{}, errors.New("invalid overall plan creator")
+			}
+			id := optionalID(account.AwemeUid)
+			ids[id] = true
+			creators = append(creators, domainqianchuan.Creator{AwemeID: id, Name: stringValue(account.AwemeName)})
+		}
+		for _, creative := range item.MultiProductCreativeList {
+			if creative != nil && creative.AwemeUid != nil && *creative.AwemeUid > 0 {
+				ids[optionalID(creative.AwemeUid)] = true
+			}
+		}
+		// Only infer a single owner when all available identifiers agree.
+		awemeID = ""
+		if len(ids) == 1 {
+			for id := range ids {
+				awemeID = id
+			}
+		}
+	}
 	products := make([]domainqianchuan.PlanProduct, 0, len(item.ProductInfos))
 	for _, product := range item.ProductInfos {
 		if product == nil {
@@ -514,7 +560,7 @@ func mapQianchuanPlanDetail(item *models.QianchuanUniPromotionAdDetailV10Respons
 	return domainqianchuan.PlanDetail{
 		AdID: strconv.FormatInt(*item.AdId, 10), Name: stringValue(item.Name), Status: enumValue(item.Status),
 		OptStatus: enumValue(item.OptStatus), CreateTime: stringValue(item.CreateTime), ModifyTime: stringValue(item.ModifyTime),
-		MarketingGoal: enumValue(item.MarketingGoal), AwemeID: optionalID(item.AwemeId), Creators: creators,
+		MarketingGoal: enumValue(item.MarketingGoal), AwemeID: awemeID, AdlabScene: scene, Creators: creators,
 		Products: products, Budget: budget, BudgetMode: budgetMode, SmartBidType: smartBidType, ROI2Goal: roi,
 	}, nil
 }

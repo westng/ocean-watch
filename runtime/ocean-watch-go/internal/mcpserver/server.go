@@ -400,14 +400,14 @@ func (runtime Runtime) NewServer(version string) *mcp.Server {
 	productAnnotations.Title = "搜索千川商品"
 	addCapabilityTool(server, "qianchuan.product_search", &mcp.Tool{
 		Name: "search_qianchuan_products", Annotations: &productAnnotations,
-		Description: "当用户需要查找千川可投商品、商品 ID、名称、类目、渠道、销量或库存时调用。读取官方接口，必要时会刷新本地 Token；不用于查询商品消耗或 ROI。",
+		Description: "当用户需要查找千川可投商品、商品 ID、名称、类目、渠道、销量或库存时调用。默认乘方，全域使用 adlab_scene=UNI_PROJECT。读取官方接口，必要时会刷新本地 Token；不用于查询商品消耗或 ROI。",
 		InputSchema: json.RawMessage(qianchuanProductsInputSchema), OutputSchema: json.RawMessage(qianchuanProductsOutputSchema),
 	}, runtime.handler(withBoundedRequestBudget(runtime.searchQianchuanProducts)))
 	planListAnnotations := *officialReadAnnotations
 	planListAnnotations.Title = "列出千川计划"
 	addCapabilityTool(server, "qianchuan.plan_list", &mcp.Tool{
 		Name: "list_qianchuan_plans", Annotations: &planListAnnotations,
-		Description: "当用户需要按广告主、日期和状态列出千川商品全域计划时调用。读取官方计划列表，必要时会刷新本地 Token；不把列表统计字段当成报表金额。",
+		Description: "当用户需要按广告主、日期和状态列出千川计划时调用。默认商品乘方，直播使用 marketing_goal=LIVE_PROM_GOODS，历史全域使用 adlab_scene=UNI_PROJECT。读取官方计划列表，必要时会刷新本地 Token；不把列表统计字段当成报表金额。",
 		InputSchema: json.RawMessage(qianchuanPlansInputSchema), OutputSchema: json.RawMessage(qianchuanPlansOutputSchema),
 	}, runtime.handler(withBoundedRequestBudget(runtime.listQianchuanPlans)))
 	planDetailAnnotations := *officialReadAnnotations
