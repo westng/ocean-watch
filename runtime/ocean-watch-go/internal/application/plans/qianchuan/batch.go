@@ -884,10 +884,7 @@ func normalizeBatchRequest(request BatchRequest) (normalizedBatchRequest, error)
 		}
 		scene = payloadScene
 	}
-	if scene == "" {
-		scene = "UNI_PROJECT"
-	}
-	if scene != "UNI_PROJECT" && scene != "OVERALL_PROJECT" {
+	if scene != "" && scene != "UNI_PROJECT" && scene != "OVERALL_PROJECT" {
 		return normalizedBatchRequest{}, errors.New("Qianchuan batch scene is unsupported")
 	}
 	request.AdlabScene = scene
@@ -965,7 +962,9 @@ func normalizeBatchRequest(request BatchRequest) (normalizedBatchRequest, error)
 		if identityErr != nil {
 			return normalizedBatchRequest{}, identityErr
 		}
-		identity.AdlabScene = scene
+		if scene != "" {
+			identity.AdlabScene = scene
+		}
 		groupID, groupErr := domainqianchuan.GroupID(identity)
 		if groupErr != nil {
 			return normalizedBatchRequest{}, groupErr

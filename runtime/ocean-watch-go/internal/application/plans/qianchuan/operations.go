@@ -261,7 +261,7 @@ func (s OperationService) preview(ctx context.Context, p preparedBatchSnapshot, 
 	if err != nil || !template.Active {
 		return nil, ErrOperationChanged
 	}
-	current := BatchRequest{AdvertiserID: template.AdvertiserID, TemplateID: template.TemplateID, TemplateName: template.DisplayName, ProductName: template.ProductName, ProductShortName: template.ProductShortName, PlanNameTemplate: template.PlanNameTemplate, TemplatePayload: template.Payload}
+	current := BatchRequest{AdvertiserID: template.AdvertiserID, AdlabScene: template.AdlabScene, TemplateID: template.TemplateID, TemplateName: template.DisplayName, ProductName: template.ProductName, ProductShortName: template.ProductShortName, PlanNameTemplate: template.PlanNameTemplate, TemplatePayload: template.Payload}
 	if batchTemplateDigest(current) != p.TemplateDigest {
 		return nil, ErrOperationChanged
 	}

@@ -53,6 +53,7 @@ type CreatePlanCommand struct {
 type CreateTemplateSummary struct {
 	TemplateID       string `json:"template_id"`
 	Name             string `json:"name"`
+	AdlabScene       string `json:"adlab_scene,omitempty"`
 	ProductName      string `json:"product_name,omitempty"`
 	ProductShortName string `json:"product_short_name,omitempty"`
 	CreatorName      string `json:"creator_name,omitempty"`
@@ -629,7 +630,7 @@ func (service CommandService) submitBatchPreflight(
 		return BatchCommandResult{}, errors.New("Qianchuan batch preflight template changed; run preflight again")
 	}
 	currentTemplate := BatchRequest{
-		AdvertiserID: exported.AdvertiserID, TemplateID: exported.TemplateID,
+		AdvertiserID: exported.AdvertiserID, AdlabScene: exported.AdlabScene, TemplateID: exported.TemplateID,
 		TemplateName: exported.DisplayName, ProductName: exported.ProductName,
 		ProductShortName: exported.ProductShortName, PlanNameTemplate: exported.PlanNameTemplate,
 		TemplatePayload: exported.Payload,
@@ -801,6 +802,7 @@ func (service CommandService) createPayload(
 	}
 	summary := &CreateTemplateSummary{
 		TemplateID: exported.TemplateID, Name: exported.DisplayName,
+		AdlabScene:  exported.AdlabScene,
 		ProductName: exported.ProductName, ProductShortName: exported.ProductShortName,
 		CreatorName: exported.CreatorName,
 	}

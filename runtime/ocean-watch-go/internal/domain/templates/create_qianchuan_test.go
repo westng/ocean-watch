@@ -36,6 +36,9 @@ func TestBuildQianchuanProductTemplateIsPureAndDeduplicatesProducts(t *testing.T
 		candidate["plan_name_template"] != "{creator_name}-{product_name}-{date}" {
 		t.Fatalf("custom template and plan names were not preserved: %#v", candidate)
 	}
+	if candidate["adlab_scene"] != "OVERALL_PROJECT" {
+		t.Fatalf("new product template did not default to overall scene: %#v", candidate)
+	}
 	bindings := candidate["bindings"].(map[string]any)
 	if bindings["product_name"] != "千川商品甲官方全称" || bindings["product_short_name"] != "千川商品甲" {
 		t.Fatalf("product names were not preserved independently: %#v", bindings)

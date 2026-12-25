@@ -207,12 +207,21 @@ func qianchuanChannel(config map[string]any, includeDetails bool) (map[string]an
 	}, nil
 }
 
+func defaultTemplateScene(value any) string {
+	scene := stringValue(value)
+	if scene == "" {
+		return "UNI_PROJECT"
+	}
+	return scene
+}
+
 func compactQianchuanProductTemplate(template map[string]any) map[string]any {
 	bindings := mapOrEmpty(template["bindings"])
 	delivery := mapOrEmpty(template["delivery_setting"])
 	productIDs := listOrEmpty(bindings["product_ids"])
 	return map[string]any{
 		"channel":                 "qianchuan",
+		"adlab_scene":             defaultTemplateScene(template["adlab_scene"]),
 		"template_id":             template["template_id"],
 		"name":                    template["display_name"],
 		"status":                  template["status"],

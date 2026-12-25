@@ -25,12 +25,15 @@ func TestExportQianchuanProductPayloadUsesOnlyOfficialFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(sortedKeys(payload), []string{
-		"advertiser_id", "delivery_setting", "marketing_goal", "name", "product_ids",
+		"adlab_scene", "advertiser_id", "delivery_setting", "marketing_goal", "name", "product_ids",
 	}) {
 		t.Fatalf("unexpected product payload fields: %#v", payload)
 	}
 	if payload["advertiser_id"] != json.Number("2000000000000001") || payload["marketing_goal"] != "VIDEO_PROM_GOODS" || payload["name"] != "测试计划" {
 		t.Fatalf("unexpected product payload: %#v", payload)
+	}
+	if payload["adlab_scene"] != "UNI_PROJECT" {
+		t.Fatalf("legacy product template did not preserve the uni scene: %#v", payload)
 	}
 	if !reflect.DeepEqual(payload["product_ids"], []any{json.Number("8000000000000001"), json.Number("8000000000000002")}) {
 		t.Fatalf("product IDs lost integer precision: %#v", payload["product_ids"])

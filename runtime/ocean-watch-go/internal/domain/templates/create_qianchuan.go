@@ -105,10 +105,15 @@ func BuildQianchuanProductTemplate(
 	if err != nil {
 		return nil, err
 	}
+	scene := stringValue(source["adlab_scene"])
+	if scene == "" {
+		scene = "OVERALL_PROJECT"
+	}
 	return map[string]any{
 		"template_id":   templateID,
 		"display_name":  templateName,
 		"template_type": qianchuanProductTemplateType,
+		"adlab_scene":   scene,
 		"status":        "active",
 		"bindings": map[string]any{
 			"channel":            "qianchuan",

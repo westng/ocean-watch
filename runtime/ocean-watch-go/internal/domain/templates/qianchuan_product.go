@@ -23,6 +23,7 @@ var qianchuanPlanNamePlaceholder = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*
 func defaultQianchuanProductTemplate() map[string]any {
 	return map[string]any{
 		"template_type":   qianchuanProductTemplateType,
+		"adlab_scene":     "OVERALL_PROJECT",
 		"business_usable": false,
 		"bindings": map[string]any{
 			"channel":            "qianchuan",
@@ -216,6 +217,13 @@ func validateQianchuanProductTemplate(value any) (map[string]any, error) {
 	if template["template_type"] != qianchuanProductTemplateType {
 		return nil, configurationError("invalid Qianchuan product template type", nil)
 	}
+	scene := stringValue(template["adlab_scene"])
+	if scene == "" {
+		scene = "UNI_PROJECT"
+	}
+	if scene != "OVERALL_PROJECT" && scene != "UNI_PROJECT" {
+		return nil, configurationError("Qianchuan product template adlab_scene must be OVERALL_PROJECT or UNI_PROJECT", nil)
+	}
 	bindings := mapOrEmpty(template["bindings"])
 	if bindings["channel"] != "qianchuan" {
 		return nil, configurationError("Qianchuan product template channel must be qianchuan", nil)
@@ -264,6 +272,7 @@ func validateQianchuanProductTemplate(value any) (map[string]any, error) {
 		"template_id":   templateID,
 		"display_name":  displayName,
 		"template_type": qianchuanProductTemplateType,
+		"adlab_scene":   scene,
 		"status":        status,
 		"bindings": map[string]any{
 			"channel":            "qianchuan",

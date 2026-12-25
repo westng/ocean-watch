@@ -272,6 +272,9 @@ func normalizeCreateRequest(request CreateRequest) (normalizedCreateRequest, err
 		}
 		creatives, ok := object["multi_product_creative_list"].([]any)
 		if !ok || len(creatives) == 0 {
+			if !request.Submit {
+				return normalizedCreateRequest{CreateRequest: request, scene: scene, payloadObject: object, goal: goal, planName: name, awemeID: awemeID, productIDs: productIDs, operationKey: request.OperationKey}, nil
+			}
 			return normalizedCreateRequest{}, errors.New("overall video create requires product creatives")
 		}
 		creativeProducts := make([]string, 0, len(creatives))

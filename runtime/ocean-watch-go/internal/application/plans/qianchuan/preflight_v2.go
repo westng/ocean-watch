@@ -55,6 +55,13 @@ type decodedBatchPreflight struct {
 }
 
 func prepareBatchSnapshot(request BatchRequest, result BatchResult, now time.Time) (preparedBatchSnapshot, bool, error) {
+	if strings.TrimSpace(request.AdlabScene) == "" {
+		if payload, decodeErr := decodeCreatePayload(request.TemplatePayload); decodeErr == nil {
+			if scene, ok := payload["adlab_scene"].(string); ok {
+				request.AdlabScene = strings.TrimSpace(scene)
+			}
+		}
+	}
 	if now.IsZero() {
 		now = time.Now()
 	}
@@ -91,7 +98,9 @@ func prepareBatchSnapshot(request BatchRequest, result BatchResult, now time.Tim
 		if identityErr != nil {
 			return preparedBatchSnapshot{}, false, identityErr
 		}
-		identity.AdlabScene = request.AdlabScene
+		if request.AdlabScene != "" {
+			identity.AdlabScene = request.AdlabScene
+		}
 		groupID, groupErr := domainqianchuan.GroupID(identity)
 		if groupErr != nil || groupID != resultGroup.GroupID {
 			return preparedBatchSnapshot{}, false, errors.New("Qianchuan preflight group identity is invalid")

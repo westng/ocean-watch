@@ -17,6 +17,7 @@ type QianchuanPlanPayload struct {
 	TemplateID       string
 	DisplayName      string
 	Kind             QianchuanTemplateKind
+	AdlabScene       string
 	AdvertiserID     string
 	ProductName      string
 	ProductShortName string
@@ -97,6 +98,7 @@ func exportQianchuanProductPayload(
 	}
 	payload := map[string]any{
 		"advertiser_id":    advertiserNumber,
+		"adlab_scene":      stringValue(template["adlab_scene"]),
 		"marketing_goal":   "VIDEO_PROM_GOODS",
 		"product_ids":      productNumbers,
 		"delivery_setting": cloneMap(mapOrEmpty(template["delivery_setting"])),
@@ -110,7 +112,7 @@ func exportQianchuanProductPayload(
 	}
 	return QianchuanPlanPayload{
 		TemplateID: stringValue(template["template_id"]), DisplayName: stringValue(template["display_name"]),
-		Kind: QianchuanTemplateProduct, AdvertiserID: advertiserID,
+		Kind: QianchuanTemplateProduct, AdlabScene: stringValue(template["adlab_scene"]), AdvertiserID: advertiserID,
 		ProductName:      stringValue(bindings["product_name"]),
 		ProductShortName: stringValue(bindings["product_short_name"]),
 		ProductIDs:       append([]string(nil), productIDs...),
